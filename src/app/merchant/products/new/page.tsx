@@ -1,218 +1,201 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Plus, Search } from "lucide-react";
+import { ArrowLeft, ImagePlus, PackagePlus, X } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { productService } from "@/services/product.service";
+import { fieldErrors } from "@/lib/api-client";
 import { PageHeader } from "@/components/ops/ops-shell";
-import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatInr } from "@/lib/format";
-import type { CatalogProduct } from "@/types";
 
+const SIZE_UNITS = [
+  { value: "g", label: "grams (g)" },
+  { value: "kg", label: "kilograms (kg)" },
+  { value: "ml", label: "millilitres (ml)" },
+  { value: "L", label: "litres (L)" },
+  { value: "pcs", label: "pieces" },
+] as const;
+type SizeUnit = (typeof SIZE_UNITS)[number]["value"];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/** A merchant adds their OWN product: it is created for this shop only, with its price and opening stock. */
 export default function MerchantAddProductPage() {
   const router = useRouter();
-  const { user } = useAuth();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const categories = store.categories;
 
-  const [query, setQuery] = useState("");
-  const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(null);
-  const [price, setPrice] = useState<number>(0);
-  const [stock, setStock] = useState<number>(20);
-  const [submitting, setSubmitting] = useState(false);
+  const [f, setF] = useState({ name: "", brand: "", categoryId: "", size: "", sizeUnit: "g" as SizeUnit, quantity: "", price: "" });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
-  // Shop already listed product IDs
-  const existingProductIds = new Set(
-    store.listings.filter((l) => l.shopId === shopId).map((l) => l.productId)
-  );
+  useEffect(() => {
+    if (!photo) {
+      setPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
-  // Available catalog products not yet listed in this shop
-  const unlistedProducts = store.catalog
-    .filter((p) => p.active)
-    .filter((p) => !existingProductIds.has(p.id))
-    .filter((p) => {
-      if (!query) return true;
-      const q = query.toLowerCase();
-      return p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q);
-    });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
 
-  function handleSelect(product: CatalogProduct) {
-    setSelectedProduct(product);
-    setPrice(product.mrp); // default to MRP
-    setStock(20);
+  function validate(): Record<string, string> {
+    const e: Record<string, string> = {};
+    if (f.name.trim().length < 2) e.name = "Enter the product name";
+    if (!f.brand.trim()) e.brand = "Enter the brand";
+    if (!f.categoryId) e.categoryId = "Choose a category";
+    if (f.size && !(Number(f.size) > 0)) e["size.value"] = "Enter a number greater than 0, or leave it empty";
+    if (f.quantity === "" || !Number.isInteger(Number(f.quantity)) || Number(f.quantity) < 0) e.quantity = "Enter how many you have in stock (0 or more)";
+    if (!(Number(f.price) > 0)) e.price = "Enter the selling price";
+    return e;
   }
 
-  async function handleAdd() {
-    if (!selectedProduct) return;
-    if (price <= 0) {
-      toast.error("Please enter a valid price");
-      return;
-    }
-    if (stock < 0) {
-      toast.error("Stock cannot be negative");
-      return;
-    }
-
-    setSubmitting(true);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const local = validate();
+    setErrors(local);
+    if (Object.keys(local).length) return;
+    setBusy(true);
     try {
-      await productService.addProductToShop({
-        shopId,
-        productId: selectedProduct.id,
-        price,
-        stock,
-      });
-      toast.success(`${selectedProduct.name} added to your store`);
-      setSelectedProduct(null);
+      const { product, photoError } = await productService.createShopProduct(
+        {
+          name: f.name.trim(),
+          brand: f.brand.trim(),
+          categoryId: f.categoryId,
+          size: f.size ? { value: Number(f.size), unit: f.sizeUnit } : undefined,
+          quantity: Number(f.quantity),
+          price: Number(f.price),
+        },
+        photo,
+      );
+      if (photoError) toast.warning(`${product.name} was added, but the photo failed: ${photoError}`);
+      else toast.success(`${product.name} added to your shop`);
       router.push("/merchant/products");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add product");
+      setErrors(fieldErrors(err));
+      toast.error(err instanceof Error ? err.message : "Could not add the product");
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
+
+  const err = (k: string) => (errors[k] ? <p className="text-xs text-destructive">{errors[k]}</p> : null);
 
   return (
     <div className="space-y-6">
       <Link href="/merchant/products" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to store products
+        <ArrowLeft className="h-4 w-4" /> Back to products
       </Link>
 
       <PageHeader
-        title="Add Products to Store"
-        description="Select verified products from the Global Catalog, customize your selling price and available stock."
-        crumbs={[
-          { label: "Merchant", href: "/merchant" },
-          { label: "Products", href: "/merchant/products" },
-          { label: "Add New" },
-        ]}
+        title="Add a product"
+        description="Add something you sell. It appears in your shop for customers once your shop is approved."
+        crumbs={[{ label: "Merchant", href: "/merchant" }, { label: "Products", href: "/merchant/products" }, { label: "Add" }]}
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search catalog by name or brand..."
-            className="pl-9"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Showing <span className="font-semibold text-foreground">{unlistedProducts.length}</span> unlisted catalog items
-        </p>
-      </div>
+      <Card className="max-w-3xl p-6">
+        <form className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => void submit(e)} noValidate>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="name">Product name</Label>
+            <Input id="name" placeholder="e.g. Toned Milk" value={f.name} onChange={set("name")} className={errors.name ? "border-destructive" : undefined} />
+            {err("name")}
+          </div>
 
-      {unlistedProducts.length === 0 ? (
-        <Card className="py-12">
-          <EmptyState
-            title="All catalog products added"
-            description="Your store already lists every item available in the central catalog, or no items matched your query."
-          />
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {unlistedProducts.map((product) => {
-            const category = store.categories.find((c) => c.id === product.categoryId);
-            return (
-              <Card key={product.id} className="flex flex-col overflow-hidden shadow-card">
-                <div className="relative h-40 bg-muted">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
-                  <span className="absolute top-2 left-2 rounded-full bg-background/80 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur">
-                    {category?.name ?? "General"}
-                  </span>
-                </div>
-                <div className="flex flex-1 flex-col p-4">
-                  <p className="text-xs text-muted-foreground">{product.brand}</p>
-                  <h3 className="font-medium text-sm line-clamp-1">{product.name}</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">{product.unit}</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="brand">Brand</Label>
+            <Input id="brand" placeholder="e.g. Amul" value={f.brand} onChange={set("brand")} className={errors.brand ? "border-destructive" : undefined} />
+            {err("brand")}
+          </div>
 
-                  <div className="mt-3 flex items-baseline justify-between">
-                    <span className="text-xs text-muted-foreground">MRP</span>
-                    <span className="font-semibold text-sm">{formatInr(product.mrp)}</span>
-                  </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="category">Category</Label>
+            <select
+              id="category"
+              value={f.categoryId}
+              onChange={set("categoryId")}
+              className={`flex h-10 w-full rounded-md border bg-background px-3 text-sm ${errors.categoryId ? "border-destructive" : ""}`}
+            >
+              <option value="">Choose a category</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <p className="text-[11px] text-muted-foreground">Customers browse by category.</p>
+            {err("categoryId")}
+          </div>
 
-                  <div className="mt-4 pt-3 border-t">
-                    <Button className="w-full gap-1" size="sm" onClick={() => handleSelect(product)}>
-                      <Plus className="h-4 w-4" /> Add to Store
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Pricing & Stock Configuration Modal */}
-      <Dialog open={Boolean(selectedProduct)} onOpenChange={(open) => !open && setSelectedProduct(null)}>
-        {selectedProduct && (
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Add {selectedProduct.name}</DialogTitle>
-              <DialogDescription>
-                Set your shop selling price and starting stock inventory.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 pt-3">
-              <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={selectedProduct.image} alt="" className="h-12 w-12 rounded-lg object-cover" />
-                <div>
-                  <p className="font-medium text-sm">{selectedProduct.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedProduct.brand} · {selectedProduct.unit} · MRP {formatInr(selectedProduct.mrp)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="price">Your Selling Price (₹)</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  min="1"
-                  value={price}
-                  onChange={(e) => setPrice(Number(e.target.value))}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  MRP is ₹{selectedProduct.mrp}. Offer a competitive discount to attract customers.
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="stock">Initial Stock Quantity</Label>
-                <Input
-                  id="stock"
-                  type="number"
-                  min="1"
-                  value={stock}
-                  onChange={(e) => setStock(Number(e.target.value))}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3">
-                <Button variant="outline" onClick={() => setSelectedProduct(null)}>
-                  Cancel
-                </Button>
-                <Button disabled={submitting} onClick={handleAdd}>
-                  {submitting ? "Adding..." : "Confirm & List in Store"}
-                </Button>
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="size">Size / weight <span className="font-normal text-muted-foreground">(optional)</span></Label>
+            <div className="flex gap-2">
+              <Input id="size" type="number" min="0" step="any" inputMode="decimal" placeholder="e.g. 500" value={f.size} onChange={set("size")} className={errors["size.value"] ? "border-destructive" : undefined} />
+              <select aria-label="Size unit" value={f.sizeUnit} onChange={set("sizeUnit")} className="h-10 rounded-md border bg-background px-2 text-sm">
+                {SIZE_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+              </select>
             </div>
-          </DialogContent>
-        )}
-      </Dialog>
+            {err("size.value")}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="quantity">Quantity in stock</Label>
+            <Input id="quantity" type="number" min="0" step="1" inputMode="numeric" placeholder="e.g. 20" value={f.quantity} onChange={set("quantity")} className={errors.quantity ? "border-destructive" : undefined} />
+            {err("quantity")}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="price">Price (₹)</Label>
+            <Input id="price" type="number" min="0" step="0.01" inputMode="decimal" placeholder="e.g. 54" value={f.price} onChange={set("price")} className={errors.price ? "border-destructive" : undefined} />
+            {err("price")}
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Photo <span className="font-normal text-muted-foreground">(optional)</span></Label>
+            <div className="flex flex-wrap items-center gap-4">
+              {preview ? (
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={preview} alt="Product preview" className="h-24 w-24 rounded-xl border object-cover" />
+                  <button type="button" aria-label="Remove photo" onClick={() => setPhoto(null)} className="absolute -right-2 -top-2 rounded-full border bg-background p-1 shadow">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed text-muted-foreground"><ImagePlus className="h-6 w-6" /></div>
+              )}
+              <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm hover:bg-muted">
+                {photo ? "Change photo" : "Choose photo"}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (file.size > MAX_PHOTO_BYTES) {
+                      toast.error("Photo is larger than 5 MB");
+                      return;
+                    }
+                    setPhoto(file);
+                  }}
+                />
+              </label>
+              <p className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 5 MB.</p>
+            </div>
+          </div>
+
+          <div className="flex gap-2 sm:col-span-2">
+            <Button type="submit" disabled={busy} className="gap-2"><PackagePlus className="h-4 w-4" /> {busy ? "Adding..." : "Add product"}</Button>
+            <Button type="button" variant="outline" asChild><Link href="/merchant/products">Cancel</Link></Button>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }

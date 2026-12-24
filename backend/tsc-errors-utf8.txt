@@ -1,0 +1,105 @@
+﻿src/middleware/error-handler.middleware.ts(11,22): error TS2352: Conversion of type 'Request<ParamsDictionary, any, any, ParsedQs, Record<string, any>>' to type 'Record<string, unknown>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Index signature for type 'string' is missing in type 'Request<ParamsDictionary, any, any, ParsedQs, Record<string, any>>'.
+src/middleware/validate.middleware.ts(16,8): error TS2352: Conversion of type 'Request<ParamsDictionary, any, any, ParsedQs, Record<string, any>>' to type 'Record<string, unknown>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Index signature for type 'string' is missing in type 'Request<ParamsDictionary, any, any, ParsedQs, Record<string, any>>'.
+src/modules/admin/admin.controller.ts(68,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/admin/admin.controller.ts(72,22): error TS2339: Property 'roles' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/admin/admin.controller.ts(75,208): error TS2339: Property 'merchantProfile' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/admin/admin.controller.ts(75,257): error TS2339: Property 'merchantProfile' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/admin/admin.controller.ts(75,310): error TS2339: Property 'addresses' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/admin/admin.controller.ts(75,324): error TS7006: Parameter 'a' implicitly has an 'any' type.
+src/modules/admin/admin.controller.ts(88,43): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/admin/admin.controller.ts(91,157): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/admin/admin.controller.ts(102,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/admin/admin.controller.ts(105,114): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/admin/admin.controller.ts(116,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/admin/admin.controller.ts(119,114): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/auth/auth.service.ts(250,16): error TS2769: No overload matches this call.
+  Overload 1 of 5, '(payload: string | object | Buffer<ArrayBufferLike>, secretOrPrivateKey: null, options?: (SignOptions & { algorithm: "none"; }) | undefined): string', gave the following error.
+    Argument of type 'string' is not assignable to parameter of type 'null'.
+  Overload 2 of 5, '(payload: string | object | Buffer<ArrayBufferLike>, secretOrPrivateKey: Secret | Buffer<ArrayBufferLike> | JsonWebKeyInput | PrivateKeyInput, options?: SignOptions | undefined): string', gave the following error.
+    Type 'string' is not assignable to type 'number | StringValue | undefined'.
+  Overload 3 of 5, '(payload: string | object | Buffer<ArrayBufferLike>, secretOrPrivateKey: Secret | Buffer<ArrayBufferLike> | JsonWebKeyInput | PrivateKeyInput, callback: SignCallback): void', gave the following error.
+    Object literal may only specify known properties, and 'expiresIn' does not exist in type 'SignCallback'.
+src/modules/cart/cart.controller.ts(112,70): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"CartItem"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"CartItem"> | undefined'.
+src/modules/cart/cart.controller.ts(120,37): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"CartItem"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"CartItem"> | undefined'.
+src/modules/catalog/catalog.controller.ts(34,66): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/catalog.controller.ts(64,62): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/listing.controller.ts(50,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/listing.controller.ts(58,42): error TS2551: Property 'product' does not exist on type '{ status: string; id: string; createdAt: Date; updatedAt: Date; shopId: string; productId: string; pricePaise: number; lowStockThreshold: number; }'. Did you mean 'productId'?
+src/modules/catalog/listing.controller.ts(59,31): error TS2339: Property 'shop' does not exist on type '{ status: string; id: string; createdAt: Date; updatedAt: Date; shopId: string; productId: string; pricePaise: number; lowStockThreshold: number; }'.
+src/modules/catalog/listing.controller.ts(59,54): error TS2339: Property 'shop' does not exist on type '{ status: string; id: string; createdAt: Date; updatedAt: Date; shopId: string; productId: string; pricePaise: number; lowStockThreshold: number; }'.
+src/modules/catalog/listing.controller.ts(73,62): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/listing.controller.ts(74,27): error TS2551: Property 'merchant' does not exist on type '{ name: string; id: string; phone: string; createdAt: Date; updatedAt: Date; address: string; city: string; state: string | null; pincode: string; latitude: number | null; longitude: number | null; ... 20 more ...; submittedAt: Date; }'. Did you mean 'merchantId'?
+src/modules/catalog/listing.controller.ts(80,91): error TS2322: Type 'string | string[]' is not assignable to type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/listing.controller.ts(85,19): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/listing.controller.ts(107,50): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/catalog/listing.controller.ts(117,66): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/categories/category.controller.ts(24,25): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"Category"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"Category"> | undefined'.
+src/modules/categories/category.controller.ts(24,33): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"Category"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"Category"> | undefined'.
+src/modules/inventory/inventory.controller.ts(57,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/inventory/inventory.controller.ts(63,59): error TS2339: Property 'shop' does not exist on type '{ status: string; id: string; createdAt: Date; updatedAt: Date; shopId: string; productId: string; pricePaise: number; lowStockThreshold: number; }'.
+src/modules/inventory/inventory.controller.ts(67,27): error TS2339: Property 'inventory' does not exist on type '{ status: string; id: string; createdAt: Date; updatedAt: Date; shopId: string; productId: string; pricePaise: number; lowStockThreshold: number; }'.
+src/modules/inventory/inventory.controller.ts(87,20): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/inventory/inventory.controller.ts(94,13): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/notifications/notification.controller.ts(27,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"Notification"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"Notification"> | undefined'.
+src/modules/orders/merchant-order.controller.ts(25,48): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/orders/merchant-order.controller.ts(34,55): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/orders/merchant-order.controller.ts(43,48): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/orders/order.controller.ts(23,48): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/payments/payment.controller.ts(66,64): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/payments/payment.controller.ts(71,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/reviews/review.controller.ts(10,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"Review"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"Review"> | undefined'.
+src/modules/reviews/review.controller.ts(19,27): error TS2551: Property 'customer' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; customerId: string; shopId: string; orderId: string | null; productId: string | null; rating: number; comment: string | null; moderationStatus: string; }'. Did you mean 'customerId'?
+src/modules/reviews/review.controller.ts(19,60): error TS2551: Property 'customer' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; customerId: string; shopId: string; orderId: string | null; productId: string | null; rating: number; comment: string | null; moderationStatus: string; }'. Did you mean 'customerId'?
+src/modules/shops/shop.controller.ts(62,60): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/shops/shop.controller.ts(73,62): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/shops/shop.controller.ts(74,27): error TS2551: Property 'merchant' does not exist on type '{ name: string; id: string; phone: string; createdAt: Date; updatedAt: Date; address: string; city: string; state: string | null; pincode: string; latitude: number | null; longitude: number | null; ... 20 more ...; submittedAt: Date; }'. Did you mean 'merchantId'?
+src/modules/shops/shop.controller.ts(87,59): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/users/address.controller.ts(59,65): error TS2322: Type 'string | string[]' is not assignable to type 'string | StringFilter<"Address"> | undefined'.
+  Type 'string[]' is not assignable to type 'string | StringFilter<"Address"> | undefined'.
+src/modules/users/address.controller.ts(61,46): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/users/user.controller.ts(15,18): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/users/user.controller.ts(19,25): error TS2339: Property 'roles' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/users/user.controller.ts(26,20): error TS2339: Property 'merchantProfile' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/users/user.controller.ts(26,69): error TS2339: Property 'merchantProfile' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/users/user.controller.ts(43,56): error TS2322: Type 'string | string[]' is not assignable to type 'string | undefined'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/users/user.controller.ts(44,25): error TS2339: Property 'roles' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/users/user.controller.ts(51,20): error TS2339: Property 'merchantProfile' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.
+src/modules/users/user.controller.ts(51,69): error TS2339: Property 'merchantProfile' does not exist on type '{ status: string; name: string; id: string; email: string | null; phone: string; passwordHash: string; emailVerified: boolean; phoneVerified: boolean; avatarInitials: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }'.

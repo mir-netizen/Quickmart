@@ -31,6 +31,7 @@ export default function AdminOrdersPage() {
       const shop = store.shops.find((s) => s.id === order.shopId);
       return (
         order.id.toLowerCase().includes(q) ||
+        (order.orderNumber ?? "").toLowerCase().includes(q) ||
         customer?.name.toLowerCase().includes(q) ||
         shop?.name.toLowerCase().includes(q)
       );
@@ -105,7 +106,7 @@ export default function AdminOrdersPage() {
 
                   return (
                     <TableRow key={order.id}>
-                      <TableCell className="font-mono font-medium">{order.id}</TableCell>
+                      <TableCell className="font-mono font-medium">{order.orderNumber ?? order.id}</TableCell>
                       <TableCell>
                         <p className="font-medium text-sm">{customer?.name ?? "Customer"}</p>
                         <p className="text-xs text-muted-foreground">{customer?.phone}</p>

@@ -1,6 +1,10 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
+import { toast } from "sonner";
+import { paymentService } from "@/services/payment.service";
+import { ShopPaymentPanel } from "@/components/shared/payment-panel";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { ArrowLeft, Clock, CreditCard, MapPin, Store, UserCheck, ShieldCheck } from "lucide-react";
 import { useStoreSnapshot } from "@/hooks/use-async";
@@ -43,7 +47,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ ord
       </Link>
 
       <PageHeader
-        title={`Order ${order.id}`}
+        title={`Order ${order.orderNumber ?? order.id}`}
         description={`Placed on ${formatDateTime(order.createdAt)}`}
         crumbs={[
           { label: "Admin", href: "/admin" },
@@ -160,7 +164,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ ord
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Platform Commission (8%)</span>
+                <span>Platform fee</span>
                 <span className="font-semibold text-primary">{formatInr(order.platformFee)}</span>
               </div>
               <div className="flex justify-between font-medium">
@@ -169,8 +173,49 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ ord
               </div>
             </div>
           </Card>
+
+          <ShopPaymentPanel orderId={order.id} role="admin" />
+          <AdminRefundForm orderId={order.id} maxAmount={order.total} />
         </div>
       </div>
     </div>
+  );
+}
+
+/** Admin opens a (partial) refund on a paid order, e.g. for a dispute after delivery. */
+function AdminRefundForm({ orderId, maxAmount }: { orderId: string; maxAmount: number }) {
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card className="p-5">
+      <h3 className="font-display text-sm font-semibold">Issue a refund</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Only for paid orders. This creates a refund request; approve it on the Refunds page, then the shop sends the money back.</p>
+      <div className="mt-3 space-y-2">
+        <Input type="number" min="1" step="0.01" max={maxAmount} placeholder={`Amount (max ${formatInr(maxAmount)})`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input placeholder="Reason (e.g. damaged item)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full"
+          disabled={busy || !Number(amount) || reason.trim().length < 3}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await paymentService.createRefund(orderId, Number(amount), reason.trim());
+              toast.success("Refund request created; approve it on the Refunds page");
+              setAmount("");
+              setReason("");
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Could not create the refund");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Create refund request
+        </Button>
+      </div>
+    </Card>
   );
 }

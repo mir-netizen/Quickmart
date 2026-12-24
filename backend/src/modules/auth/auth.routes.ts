@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import { authController } from './auth.controller.js';
+import { validate } from '../../middleware/validate.middleware.js';
+import { authenticate } from '../../middleware/auth.middleware.js';
+import { loginRateLimiter, otpRateLimiter, registerRateLimiter, refreshRateLimiter } from '../../middleware/rate-limit.middleware.js';
+import { registerSchema, loginSchema, otpRequestSchema, otpVerifySchema, refreshSchema, logoutSchema, resetPasswordSchema } from './auth.validation.js';
+
+const router = Router();
+
+router.post('/register', registerRateLimiter, validate(registerSchema), (req, res, next) => authController.register(req, res, next));
+router.post('/login', loginRateLimiter, validate(loginSchema), (req, res, next) => authController.login(req, res, next));
+router.post('/otp/request', otpRateLimiter, validate(otpRequestSchema), (req, res, next) => authController.requestOtp(req, res, next));
+router.post('/otp/verify', otpRateLimiter, validate(otpVerifySchema), (req, res, next) => authController.verifyOtp(req, res, next));
+router.post('/password/forgot', otpRateLimiter, validate(otpRequestSchema), (req, res, next) => authController.forgotPassword(req, res, next));
+router.post('/password/reset', otpRateLimiter, validate(resetPasswordSchema), (req, res, next) => authController.resetPassword(req, res, next));
+router.post('/refresh', refreshRateLimiter, validate(refreshSchema), (req, res, next) => authController.refresh(req, res, next));
+router.post('/logout', authenticate, validate(logoutSchema), (req, res, next) => authController.logout(req, res, next));
+router.get('/me', authenticate, (req, res, next) => authController.me(req, res, next));
+
+export { router as authRoutes };

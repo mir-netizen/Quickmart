@@ -1,63 +1,79 @@
-import { AUTH_KEY, STORE_KEY, STORE_VERSION } from "@/lib/constants";
-import { createSeedStore } from "@/data/mock/seed";
+/**
+ * Reactive application store.
+ *
+ * Previously backed by localStorage mock data.
+ * Now acts as a client-side cache populated from the real backend API.
+ * The interface (get / update / subscribe) is unchanged so every existing
+ * useStoreSnapshot() call in page components works without modification.
+ */
+import { AUTH_KEY } from "@/lib/constants";
 import type { AppStore, AuthSession } from "@/types";
 
 type Listener = () => void;
 
-let memory: AppStore | null = null;
+function emptyStore(): AppStore {
+  return {
+    users: [],
+    addresses: [],
+    categories: [],
+    shops: [],
+    catalog: [],
+    listings: [],
+    cart: { shopId: null, items: [], couponCode: null },
+    selectedAddressId: null,
+    coupons: [],
+    orders: [],
+    payments: [],
+    refunds: [],
+    reviews: [],
+  };
+}
+
+let memory: AppStore = emptyStore();
 const listeners = new Set<Listener>();
+
+function notify() {
+  listeners.forEach((fn) => fn());
+}
+
+export const mockStore = {
+  /** Return current in-memory store (synchronous). */
+  get(): AppStore {
+    return memory;
+  },
+
+  /** Mutate the store and notify subscribers. */
+  update(mutator: (draft: AppStore) => void) {
+    mutator(memory);
+    notify();
+  },
+
+  /** Merge partial data into the store and notify subscribers. */
+  set(partial: Partial<AppStore>) {
+    Object.assign(memory, partial);
+    notify();
+  },
+
+  /** Reset store to empty state. */
+  reset() {
+    memory = emptyStore();
+    notify();
+  },
+
+  /** Subscribe to changes (used by useSyncExternalStore). */
+  subscribe(listener: Listener) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+};
+
+/* ── Auth session helpers (unchanged interface) ──────────────── */
 
 function canUseStorage() {
   return typeof window !== "undefined";
 }
-
-function persist(store: AppStore) {
-  if (!canUseStorage()) return;
-  localStorage.setItem(STORE_KEY, JSON.stringify({ version: STORE_VERSION, store }));
-}
-
-function load(): AppStore {
-  if (memory) return memory;
-  if (canUseStorage()) {
-    try {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { version: number; store: AppStore };
-        if (parsed.version === STORE_VERSION && parsed.store) {
-          memory = parsed.store;
-          return memory;
-        }
-      }
-    } catch {
-      /* seed fallback */
-    }
-  }
-  memory = createSeedStore();
-  persist(memory);
-  return memory;
-}
-
-export const mockStore = {
-  get(): AppStore {
-    return load();
-  },
-  update(mutator: (draft: AppStore) => void) {
-    const next = load();
-    mutator(next);
-    memory = next;
-    persist(next);
-    listeners.forEach((listener) => listener());
-  },
-  reset() {
-    memory = createSeedStore();
-    persist(memory);
-    listeners.forEach((listener) => listener());
-  },
-  subscribe(listener: Listener) {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  },
-};
 
 export function getAuthSession(): AuthSession | null {
   if (!canUseStorage()) return null;
@@ -73,5 +89,5 @@ export function setAuthSession(session: AuthSession | null) {
   if (!canUseStorage()) return;
   if (!session) localStorage.removeItem(AUTH_KEY);
   else localStorage.setItem(AUTH_KEY, JSON.stringify(session));
-  listeners.forEach((listener) => listener());
+  notify();
 }

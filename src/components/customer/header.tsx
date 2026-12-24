@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 
 export function CustomerHeader() {
-  const { user, logout, demo } = useAuth();
+  const { user, logout } = useAuth();
   const { count } = useCart();
   const store = useStoreSnapshot();
   const selected = store.addresses.find((item) => item.id === store.selectedAddressId) ?? store.addresses.find((item) => item.userId === user?.id && item.isDefault);
@@ -26,7 +26,7 @@ export function CustomerHeader() {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
 
-  if (pathname.startsWith("/login") || pathname.startsWith("/register")) return null;
+  if (pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/forgot-password")) return null;
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
@@ -88,13 +88,6 @@ export function CustomerHeader() {
                 <Link href="/profile/settings">Settings</Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator className="my-1 h-px bg-border" />
-              <DropdownMenuItem onClick={() => void demo("merchant")}>
-                Switch to Merchant Portal
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void demo("admin")}>
-                Switch to Admin Portal
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="my-1 h-px bg-border" />
               <DropdownMenuItem onClick={() => void logout()}>Log out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -112,7 +105,7 @@ export function CustomerFooter() {
   return (
     <footer className="mt-16 border-t">
       <div className="page-wrap flex flex-col gap-3 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <p>© 2026 QuickMart. Groceries from shops around you.</p>
+        <p>© 2026 OneClick. Groceries from shops around you.</p>
         <nav className="flex gap-4">
           <Link href="/merchant/login" className="hover:text-foreground">
             Merchant portal

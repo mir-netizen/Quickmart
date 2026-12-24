@@ -11,12 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { DemoButtons } from "@/components/shared/demo-buttons";
 import { useAuth } from "@/hooks/use-auth";
 
 const schema = z.object({
-  email: z.string().email("Enter a valid email"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  identifier: z.string().trim().min(3, "Enter your phone number or email"),
+  password: z.string().min(1, "Enter your password"),
 });
 
 type LoginFormData = z.infer<typeof schema>;
@@ -27,10 +26,7 @@ export default function MerchantLoginPage() {
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      email: "merchant@freshmart.demo",
-      password: "demo123",
-    },
+    defaultValues: { identifier: "", password: "" },
   });
 
   return (
@@ -50,27 +46,29 @@ export default function MerchantLoginPage() {
             onSubmit={form.handleSubmit(async (values) => {
               setError(null);
               try {
-                await login(values.email, values.password);
+                await login(values.identifier, values.password);
               } catch (err) {
                 setError(err instanceof Error ? err.message : "Unable to sign in");
               }
             })}
           >
             <div className="space-y-1.5">
-              <Label htmlFor="email">Store Email</Label>
-              <Input id="email" type="email" placeholder="merchant@freshmart.demo" {...form.register("email")} />
-              {form.formState.errors.email && (
-                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+              <Label htmlFor="identifier">Phone number or email</Label>
+              <Input id="identifier" autoComplete="username" {...form.register("identifier")} />
+              {form.formState.errors.identifier && (
+                <p className="text-xs text-destructive">{form.formState.errors.identifier.message}</p>
               )}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" {...form.register("password")} />
+              <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />
               {form.formState.errors.password && (
                 <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
               )}
             </div>
+
+            <p className="text-right text-sm"><Link className="text-primary" href="/forgot-password">Forgot password?</Link></p>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -79,11 +77,11 @@ export default function MerchantLoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 border-t pt-5">
-            <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Quick Demo Access</p>
-            <DemoButtons roles={["merchant"]} />
-          </div>
         </Card>
+
+        <p className="text-center text-sm text-muted-foreground">
+          New shop owner? <Link className="text-primary" href="/merchant/register">Register your shop</Link>
+        </p>
 
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <Link href="/" className="hover:text-foreground">

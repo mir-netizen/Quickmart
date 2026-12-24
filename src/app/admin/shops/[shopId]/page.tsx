@@ -2,237 +2,200 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle, Clock, FileCheck, MapPin, Phone, ShieldCheck, UserCheck, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle, FileCheck, ShieldCheck, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { adminService } from "@/services/admin.service";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { ErrorState } from "@/components/shared/error-state";
+import { SecureFileButton } from "@/components/shared/secure-file";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 
-export default function AdminShopDetailPage({ params }: { params: Promise<{ shopId: string }> }) {
-  const resolvedParams = use(params);
-  const store = useStoreSnapshot();
-  const shop = store.shops.find((s) => s.id === resolvedParams.shopId);
+/** Must match the server rule: a shop can't be approved until these are verified. */
+const REQUIRED_DOCUMENTS = ["FSSAI", "PAN"];
 
-  const [approveOpen, setApproveOpen] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
+export default function AdminShopDetailPage({ params }: { params: Promise<{ shopId: string }> }) {
+  const { shopId } = use(params);
+  const store = useStoreSnapshot();
+  const shop = store.shops.find((s) => s.id === shopId);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [docReasons, setDocReasons] = useState<Record<string, string>>({});
 
   if (!shop) {
     return (
       <div className="py-12">
-        <ErrorState message="Shop application not found." />
-        <div className="mt-4">
-          <Button asChild variant="outline">
-            <Link href="/admin/shops">Back to shops</Link>
-          </Button>
-        </div>
+        <ErrorState message="Shop not found." />
+        <div className="mt-4"><Button asChild variant="outline"><Link href="/admin/shops">Back to shops</Link></Button></div>
       </div>
     );
   }
 
   const owner = store.users.find((u) => u.id === shop.ownerId);
+  // Demo mode: documents are optional. Production always requires them (the server enforces this either way).
+  const documentsRequired = shop.documentsRequired !== false;
+  const unverified = documentsRequired
+    ? REQUIRED_DOCUMENTS.filter((t) => !shop.documents.some((d) => d.type === t && d.status === "verified"))
+    : [];
 
-  async function handleApprove() {
-    setActionLoading(true);
+  async function run(key: string, fn: () => Promise<unknown>, done: string) {
+    setBusy(key);
     try {
-      await adminService.approveShop(shop!.id);
-      toast.success(`${shop!.name} has been approved and activated for customer orders!`);
-      setApproveOpen(false);
+      await fn();
+      toast.success(done);
+      setReason("");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to approve shop");
+      toast.error(err instanceof Error ? err.message : "Action failed");
     } finally {
-      setActionLoading(false);
-    }
-  }
-
-  async function handleReject() {
-    setActionLoading(true);
-    try {
-      await adminService.rejectShop(shop!.id);
-      toast.error(`${shop!.name} application was rejected.`);
-      setRejectOpen(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to reject shop");
-    } finally {
-      setActionLoading(false);
+      setBusy(null);
     }
   }
 
   return (
     <div className="space-y-6">
       <Link href="/admin/shops" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to shops list
+        <ArrowLeft className="h-4 w-4" /> Back to shops
       </Link>
 
       <PageHeader
         title={shop.name}
-        description={`Onboarding Application ID: ${shop.id}`}
-        crumbs={[
-          { label: "Admin", href: "/admin" },
-          { label: "Shops", href: "/admin/shops" },
-          { label: shop.name },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            <StatusBadge status={shop.status} />
-
-            {shop.status === "pending" && (
-              <div className="flex gap-2">
-                <Button variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => setRejectOpen(true)}>
-                  Reject Application
-                </Button>
-                <Button onClick={() => setApproveOpen(true)} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
-                  <CheckCircle className="h-4 w-4" /> Approve & Activate Store
-                </Button>
-              </div>
-            )}
-          </div>
-        }
+        description={`${shop.address}, ${shop.city} ${shop.pincode}`}
+        crumbs={[{ label: "Admin", href: "/admin" }, { label: "Shops", href: "/admin/shops" }, { label: shop.name }]}
+        actions={<StatusBadge status={shop.status} />}
       />
 
-      {/* Banner */}
-      <div className="relative h-48 overflow-hidden rounded-2xl border shadow-card md:h-64">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={shop.banner} alt={shop.name} className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-        <div className="absolute bottom-4 left-4 right-4 flex items-center gap-4 text-white">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={shop.image} alt="" className="h-16 w-16 rounded-xl border-2 border-white object-cover shadow-md" />
-          <div>
-            <h2 className="font-display text-2xl font-bold">{shop.name}</h2>
-            <p className="text-xs text-white/80">{shop.address}, {shop.city}</p>
+      <Card className="p-5">
+        <h3 className="font-display text-base font-semibold">Decision</h3>
+        {shop.rejectionReason ? <p className="mt-2 rounded-lg bg-destructive/10 p-2 text-sm text-destructive">Current reason: {shop.rejectionReason}</p> : null}
+
+        {shop.status === "draft" ? (
+          <p className="mt-2 text-sm text-muted-foreground">The merchant hasn&apos;t submitted this shop for review yet.</p>
+        ) : null}
+        {shop.status === "rejected" ? (
+          <p className="mt-2 text-sm text-muted-foreground">Waiting for the merchant to fix the issues and resubmit.</p>
+        ) : null}
+
+        {shop.status === "pending" || shop.status === "suspended" ? (
+          <div className="mt-3 space-y-3">
+            {unverified.length ? (
+              <p className="text-sm text-amber-800">Verify {unverified.join(" and ")} below before approving.</p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button className="gap-1.5 bg-emerald-600 hover:bg-emerald-700" disabled={unverified.length > 0 || busy !== null}
+                onClick={() => void run("approve", () => adminService.approveShop(shop.id), `${shop.name} is approved and live`)}>
+                <CheckCircle className="h-4 w-4" /> {shop.status === "suspended" ? "Re-approve shop" : "Approve shop"}
+              </Button>
+            </div>
           </div>
-        </div>
-      </div>
+        ) : null}
+
+        {shop.status === "pending" || shop.status === "active" ? (
+          <div className="mt-4 flex flex-col gap-2 border-t pt-4 sm:flex-row">
+            <Input placeholder={shop.status === "pending" ? "Reason for rejection (sent to the merchant)" : "Reason for suspension (sent to the merchant)"} value={reason} onChange={(e) => setReason(e.target.value)} />
+            {shop.status === "pending" ? (
+              <Button variant="outline" className="shrink-0 text-destructive" disabled={reason.trim().length < 3 || busy !== null}
+                onClick={() => void run("reject", () => adminService.rejectShop(shop.id, reason.trim()), "Application rejected; merchant notified")}>
+                Reject application
+              </Button>
+            ) : (
+              <Button variant="outline" className="shrink-0 text-destructive" disabled={reason.trim().length < 3 || busy !== null}
+                onClick={() => void run("suspend", () => adminService.suspendShop(shop.id, reason.trim()), "Shop suspended; merchant notified")}>
+                Suspend shop
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </Card>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Left Column: Store Details & Owner Info */}
-        <div className="space-y-6">
-          <Card className="p-6 space-y-4">
-            <h3 className="font-display text-base font-semibold border-b pb-2">Store Profile Details</h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">{shop.description}</p>
-
-            <div className="space-y-3 pt-2 text-sm">
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-muted-foreground">Contact Phone</span>
-                <span className="font-medium text-foreground">{shop.phone}</span>
-              </div>
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-muted-foreground">Operating Schedule</span>
-                <span className="font-medium text-foreground">{shop.hours.open} – {shop.hours.close}</span>
-              </div>
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-muted-foreground">Authorized Delivery Radius</span>
-                <span className="font-medium text-foreground">{shop.deliveryRadiusKm} km</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Application Submitted</span>
-                <span className="font-medium text-foreground">{formatDateTime(shop.submittedAt)}</span>
-              </div>
+        <Card className="p-6">
+          <div className="flex items-center gap-3 border-b pb-3">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+            <div>
+              <h3 className="font-display text-base font-semibold">Documents</h3>
+              <p className="text-xs text-muted-foreground">
+                Open each file, then verify it or reject it with a reason.{" "}
+                {documentsRequired ? `Required before approval: ${REQUIRED_DOCUMENTS.join(", ")}.` : "Optional during the demo (required in production)."}
+              </p>
             </div>
-          </Card>
-
-          <Card className="p-6">
-            <div className="flex items-center gap-3 border-b pb-3">
-              <div className="rounded-xl bg-muted p-2 text-primary">
-                <UserCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-display text-base font-semibold">Merchant Owner Details</h3>
-                <p className="text-xs text-muted-foreground">Registered merchant identity</p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 text-sm">
-              <div className="flex justify-between border-b pb-2">
-                <span className="text-muted-foreground">Full Name</span>
-                <span className="font-medium text-foreground">{owner?.name ?? "Merchant"}</span>
-              </div>
-              <div className="flex justify-between border-b pb-2">
-                <span className="text-muted-foreground">Registered Email</span>
-                <span className="font-medium text-foreground">{owner?.email}</span>
-              </div>
-              <div className="flex justify-between border-b pb-2">
-                <span className="text-muted-foreground">Phone Number</span>
-                <span className="font-medium text-foreground">{owner?.phone}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Merchant User ID</span>
-                <span className="font-mono text-xs text-foreground">{owner?.id}</span>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Right Column: Legal Verification Documents */}
-        <div className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center gap-3 border-b pb-3">
-              <div className="rounded-xl bg-muted p-2 text-primary">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-display text-base font-semibold">Submitted Legal Documents</h3>
-                <p className="text-xs text-muted-foreground">Verified compliance certificates</p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {shop.documents.map((doc) => (
-                <div key={doc.id} className="flex items-center justify-between rounded-xl border p-3.5">
+          </div>
+          <div className="mt-4 space-y-3">
+            {shop.documents.length === 0 ? <p className="text-sm text-muted-foreground">No documents uploaded yet.</p> : null}
+            {shop.documents.map((doc) => (
+              <div key={doc.id} className="rounded-xl border p-3.5">
+                <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <FileCheck className="h-5 w-5 text-primary" />
                     <div>
-                      <p className="font-medium text-sm">{doc.name}</p>
-                      <p className="text-xs text-muted-foreground">Document Type: {doc.type}</p>
+                      <p className="text-sm font-medium">{doc.name} {documentsRequired && REQUIRED_DOCUMENTS.includes(doc.type) ? <span className="text-destructive">*</span> : null}</p>
+                      <p className="text-xs text-muted-foreground">{doc.uploadedAt ? `Uploaded ${formatDateTime(doc.uploadedAt)}` : doc.type}</p>
                     </div>
                   </div>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-                    doc.status === "verified"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-800"
-                  }`}>
-                    {doc.status}
-                  </span>
+                  <StatusBadge status={doc.status} />
                 </div>
-              ))}
-            </div>
+                {doc.notes ? <p className="mt-2 text-xs text-destructive">Rejected: {doc.notes}</p> : null}
+                {!doc.hasFile ? (
+                  <p className="mt-2 text-xs text-muted-foreground">No file attached (demo data). The merchant must upload one before it can be reviewed.</p>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <SecureFileButton path={`/shops/documents/${doc.id}/file`} />
+                      {doc.status !== "verified" ? (
+                        <Button size="sm" disabled={busy !== null} onClick={() => void run(`v-${doc.id}`, () => adminService.verifyDocument(doc.id), `${doc.name} verified`)}>Verify</Button>
+                      ) : null}
+                    </div>
+                    {doc.status !== "rejected" ? (
+                      <div className="flex gap-2">
+                        <Input className="h-8" placeholder="Reason to reject" value={docReasons[doc.id] ?? ""} onChange={(e) => setDocReasons((m) => ({ ...m, [doc.id]: e.target.value }))} />
+                        <Button size="sm" variant="outline" className="h-8 shrink-0 text-destructive" disabled={busy !== null || (docReasons[doc.id] ?? "").trim().length < 3}
+                          onClick={() => void run(`r-${doc.id}`, () => adminService.rejectDocument(doc.id, (docReasons[doc.id] ?? "").trim()), `${doc.name} rejected; merchant notified`)}>
+                          Reject
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
 
-            <div className="mt-6 rounded-xl bg-muted/50 p-4 text-xs leading-relaxed text-muted-foreground">
-              <p className="font-semibold text-foreground mb-1">Approval Protocol:</p>
-              Approving this merchant automatically enables their catalogue listings in the customer search index, activates their live order receiving portal, and marks all submitted compliance credentials as verified.
+        <div className="space-y-6">
+          <Card className="space-y-3 p-6 text-sm">
+            <h3 className="border-b pb-2 font-display text-base font-semibold">Shop details</h3>
+            {shop.description ? <p className="text-muted-foreground">{shop.description}</p> : null}
+            <Row label="Phone" value={shop.phone} />
+            <Row label="Hours" value={`${shop.hours.open} – ${shop.hours.close}`} />
+            <Row label="Delivery radius" value={`${shop.deliveryRadiusKm} km`} />
+            <Row label="Accepts UPI" value={shop.acceptsUpi ? "Yes" : "Not set up"} />
+            <Row label="Submitted" value={shop.status === "draft" ? "Not yet" : formatDateTime(shop.submittedAt)} />
+          </Card>
+          <Card className="p-6">
+            <div className="flex items-center gap-3 border-b pb-3">
+              <UserCheck className="h-5 w-5 text-primary" />
+              <h3 className="font-display text-base font-semibold">Owner</h3>
+            </div>
+            <div className="mt-4 space-y-2 text-sm">
+              <Row label="Name" value={owner?.name ?? "Merchant"} />
+              <Row label="Email" value={owner?.email || "—"} />
+              <Row label="Phone" value={owner?.phone ?? "—"} />
             </div>
           </Card>
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Confirmation Dialogs */}
-      <ConfirmationDialog
-        open={approveOpen}
-        onOpenChange={setApproveOpen}
-        title={`Approve ${shop.name}?`}
-        description="This will change the store status to Active, enable customer ordering, and verify submitted documents."
-        confirmLabel="Approve Shop"
-        loading={actionLoading}
-        onConfirm={handleApprove}
-      />
-
-      <ConfirmationDialog
-        open={rejectOpen}
-        onOpenChange={setRejectOpen}
-        title={`Reject ${shop.name} Application?`}
-        description="This will reject the merchant's onboarding application and prevent their store from going live."
-        confirmLabel="Reject Application"
-        destructive
-        loading={actionLoading}
-        onConfirm={handleReject}
-      />
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between border-b pb-2 last:border-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-medium text-foreground">{value}</span>
     </div>
   );
 }

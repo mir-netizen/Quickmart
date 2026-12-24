@@ -129,7 +129,7 @@ export default function CustomerProfilePage() {
                     <div key={order.id} className="flex items-center justify-between py-3">
                       <div>
                         <Link href={`/orders/${order.id}`} className="font-medium hover:text-primary">
-                          {order.id} · {shop?.name}
+                          {order.orderNumber ?? order.id} · {shop?.name}
                         </Link>
                         <p className="text-xs text-muted-foreground">
                           {order.items.length} items · {formatDate(order.createdAt)}

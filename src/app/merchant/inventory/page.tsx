@@ -21,7 +21,7 @@ import type { InventoryReason, ShopListing, CatalogProduct } from "@/types";
 export default function MerchantInventoryPage() {
   const { user } = useAuth();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const shopId = user?.shopId ?? "";
 
   const [search, setSearch] = useState("");
   const [filterLowStockOnly, setFilterLowStockOnly] = useState(false);

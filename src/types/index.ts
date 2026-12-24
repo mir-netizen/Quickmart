@@ -1,14 +1,17 @@
 export type UserRole = "customer" | "merchant" | "admin";
 export type AccountStatus = "active" | "suspended";
-export type ShopStatus = "pending" | "active" | "rejected" | "suspended";
+export type ShopStatus = "draft" | "pending" | "active" | "rejected" | "suspended";
 export type ListingStatus = "active" | "disabled" | "out_of_stock";
+/** "card" only appears on legacy orders; new orders are UPI or cash. */
 export type PaymentMethod = "upi" | "card" | "cod";
-export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+/** submitted = the customer reported paying; the shop has not confirmed yet. */
+export type PaymentStatus = "pending" | "submitted" | "paid" | "failed" | "cancelled" | "refunded";
 export type OrderStatus =
   | "placed"
   | "accepted"
   | "preparing"
   | "ready"
+  | "picked_up"
   | "out_for_delivery"
   | "delivered"
   | "cancelled"
@@ -69,6 +72,10 @@ export interface ShopDocument {
   name: string;
   type: string;
   status: "submitted" | "verified" | "rejected";
+  /** Admin's reason when rejected. */
+  notes?: string;
+  hasFile?: boolean;
+  uploadedAt?: string;
 }
 
 export interface Shop {
@@ -94,6 +101,12 @@ export interface Shop {
   submittedAt: string;
   documents: ShopDocument[];
   isOpen: boolean;
+  /** Why the shop was rejected or suspended. */
+  rejectionReason?: string;
+  /** The shop has published a UPI ID or QR, so customers can pay by UPI. */
+  acceptsUpi?: boolean;
+  /** Whether verified documents are needed before approval (always true in production). */
+  documentsRequired?: boolean;
 }
 
 export interface CatalogProduct {
@@ -106,6 +119,8 @@ export interface CatalogProduct {
   mrp: number;
   image: string;
   active: boolean;
+  /** Set when a shop created this product for itself (not part of the platform catalogue). */
+  ownerShopId?: string | null;
 }
 
 export interface ShopListing {
@@ -126,10 +141,22 @@ export interface CartItem {
   quantity: number;
 }
 
+/** Amounts computed by the server; the checkout charges exactly these. */
+export interface CartPricing {
+  subtotal: number;
+  discount: number;
+  deliveryFee: number;
+  total: number;
+}
+
 export interface Cart {
   shopId: string | null;
   items: CartItem[];
   couponCode: string | null;
+  coupon?: Coupon | null;
+  /** Why the stored coupon currently doesn't apply (e.g. subtotal too low). */
+  couponError?: string | null;
+  pricing?: CartPricing;
 }
 
 export interface Coupon {
@@ -157,6 +184,9 @@ export interface OrderEvent {
 
 export interface Order {
   id: string;
+  /** Human-facing reference (ORD-1234). Show this, never the internal id. */
+  orderNumber: string;
+  couponCode?: string | null;
   customerId: string;
   shopId: string;
   items: OrderItem[];
@@ -177,23 +207,115 @@ export interface Order {
 export interface PaymentRecord {
   id: string;
   orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
   shopId: string;
   customerId: string;
   amount: number;
   method: PaymentMethod;
   status: PaymentStatus;
+  /** Customer-reported UPI reference (UTR). */
+  payerRef: string;
+  submittedAt: string | null;
+  verifiedAt: string | null;
   createdAt: string;
 }
 
 export interface Refund {
   id: string;
   orderId: string;
+  orderNumber: string;
   customerId: string;
+  customerName: string;
   shopId: string;
+  shopName: string;
   amount: number;
   reason: string;
   status: RefundStatus;
+  method: PaymentMethod;
+  paymentReference: string;
+  /** Reference of the money sent back to the customer. */
+  refundRef: string;
+  decisionNote: string;
   createdAt: string;
+  decidedAt: string | null;
+  processedAt: string | null;
+}
+
+export type PaymentEventType =
+  | "SUBMITTED" | "CONFIRMED" | "REJECTED" | "EXPIRED" | "COD_COLLECTED"
+  | "REFUND_REQUESTED" | "REFUND_APPROVED" | "REFUND_REJECTED" | "REFUND_PROCESSED";
+
+/** Everything about one order's payment, as seen by a party to the order. */
+export interface OrderPayment {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  amount: number;
+  reference: string;
+  submittedAt: string | null;
+  verifiedAt: string | null;
+  rejectionReason: string;
+  canSubmit: boolean;
+  payBy: string | null;
+  instructions: { payeeName: string; upiId: string; hasQr: boolean; qrPath: string | null; upiLink: string | null } | null;
+  events: { type: PaymentEventType; actorRole: "CUSTOMER" | "MERCHANT" | "ADMIN" | "SYSTEM"; reference: string; note: string; amount: number | null; at: string }[];
+  refunds: { id: string; amount: number; reason: string; status: RefundStatus; refundRef: string; decisionNote: string; createdAt: string }[];
+}
+
+export interface Receipt {
+  receiptNumber: string;
+  issuedAt: string;
+  orderNumber: string;
+  orderedAt: string;
+  shop: { name: string; legalName: string; address: string; phone: string; gstNumber: string | null };
+  customer: { name: string; phone: string };
+  items: { name: string; unit: string; quantity: number; unitPrice: number; lineTotal: number }[];
+  subtotal: number;
+  discount: number;
+  couponCode: string | null;
+  deliveryFee: number;
+  total: number;
+  payment: { method: PaymentMethod; reference: string; status: PaymentStatus; confirmedAt: string | null };
+  refunds: { amount: number; reference: string; processedAt: string | null }[];
+}
+
+export type DocumentType = "FSSAI" | "PAN" | "GST" | "OTHER";
+
+/** Real dashboard figures for a merchant's shop (today = Indian calendar day). */
+export type DayPoint = { date: string; day: string; orders: number; revenue: number; fees: number; net: number };
+export interface MerchantDashboard {
+  todayOrders: number; todayRevenue: number; pendingOrders: number; activeOrders: number;
+  totalOrders: number; deliveredOrders: number; totalRevenue: number; merchantEarnings: number;
+  totalProducts: number; last7Days: DayPoint[];
+}
+export interface MerchantEarnings {
+  totalRevenue: number; platformFees: number; refunds: number; netEarnings: number; feeRate: number;
+  last7Days: DayPoint[];
+  settlements: { orderId: string; orderNumber: string; createdAt: string; gross: number; fee: number; refund: number; net: number }[];
+}
+export interface PlatformAnalytics {
+  customers: number; merchants: number; activeShops: number; pendingShops: number;
+  totalOrders: number; gmv: number; averageOrderValue: number; deliveredOrders: number; deliveredRevenue: number;
+  platformFees: number; feeRate: number; todayOrders: number; todayGmv: number; last7Days: DayPoint[];
+  topShops: { id: string; name: string; rating: number; orders: number; revenue: number }[];
+  topProducts: { productId: string; name: string; brand: string; units: number; revenue: number }[];
+}
+
+/** Merchant onboarding state. */
+export interface ShopSetup {
+  shop: { id: string; name: string; status: ShopStatus; rejectionReason: string; submittedAt: string | null } | null;
+  documents: (ShopDocument & { type: DocumentType })[];
+  paymentSettings: { upiId: string; displayName: string; hasQr: boolean; active: boolean } | null;
+  requiredDocuments: DocumentType[];
+  optionalDocuments: DocumentType[];
+  canCreateShop: boolean;
+  canSubmit: boolean;
+  missing: string[];
+  /** False in demos: shops can be submitted/approved without verified documents. Always true in production. */
+  documentsRequired: boolean;
 }
 
 export interface Review {

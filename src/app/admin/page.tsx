@@ -11,7 +11,8 @@ import {
   AlertTriangle,
   CheckCircle,
 } from "lucide-react";
-import { useStoreSnapshot } from "@/hooks/use-async";
+import { useAsync, useStoreSnapshot } from "@/hooks/use-async";
+import { adminService } from "@/services/admin.service";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { MetricCard } from "@/components/shared/metric-card";
 import { AreaTrend, BarTrend } from "@/components/shared/charts";
@@ -28,19 +29,9 @@ export default function AdminDashboardPage() {
   const activeShops = store.shops.filter((s) => s.status === "active");
   const pendingShops = store.shops.filter((s) => s.status === "pending");
 
-  const todayRevenue = store.orders
-    .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
-    .reduce((sum, o) => sum + o.total, 0) + 81824;
-
-  const revenueData = [
-    { day: "Tue", revenue: 64210, orders: 98 },
-    { day: "Wed", revenue: 70140, orders: 112 },
-    { day: "Thu", revenue: 66800, orders: 104 },
-    { day: "Fri", revenue: 81220, orders: 131 },
-    { day: "Sat", revenue: 94010, orders: 156 },
-    { day: "Sun", revenue: 88940, orders: 149 },
-    { day: "Mon", revenue: todayRevenue, orders: store.orders.length + 145 },
-  ];
+  // Every figure comes from the server's aggregates; refreshed when the order list changes.
+  const { data: stats } = useAsync(() => adminService.getAnalytics(), [store.orders.length]);
+  const revenueData = stats?.last7Days ?? [];
 
   const lowStock = store.listings
     .filter((listing) => listing.stock - listing.reserved <= listing.lowStockThreshold)
@@ -75,32 +66,32 @@ export default function AdminDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <MetricCard
           label="Total Customers"
-          value={customers.length > 2 ? customers.length : 1284}
+          value={stats ? stats.customers : customers.length}
           hint="Registered users"
           icon={<Users className="h-5 w-5" />}
         />
         <MetricCard
           label="Active Shops"
-          value={activeShops.length}
+          value={stats ? stats.activeShops : activeShops.length}
           hint="Live & serving"
           icon={<Store className="h-5 w-5 text-emerald-700" />}
         />
         <MetricCard
           label="Pending Approvals"
-          value={pendingShops.length}
+          value={stats ? stats.pendingShops : pendingShops.length}
           hint={pendingShops.length > 0 ? "Requires review" : "Up to date"}
           icon={<Clock className="h-5 w-5 text-amber-600" />}
         />
         <MetricCard
           label="Today's Orders"
-          value={store.orders.length + 145}
-          hint="Across all shops"
+          value={stats ? stats.todayOrders : "—"}
+          hint="Placed today, all shops"
           icon={<ShoppingBag className="h-5 w-5" />}
         />
         <MetricCard
           label="Today's GMV"
-          value={formatInr(todayRevenue)}
-          hint="Gross merchandise"
+          value={stats ? formatInr(stats.todayGmv) : "—"}
+          hint="Order value placed today"
           icon={<IndianRupee className="h-5 w-5 text-primary" />}
         />
       </div>
@@ -135,7 +126,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-base font-semibold">Platform GMV Trend</h2>
-              <p className="text-xs text-muted-foreground">Aggregated 7-day revenue across local vendors</p>
+              <p className="text-xs text-muted-foreground">Order value per day, last 7 days (cancelled excluded)</p>
             </div>
             <span className="text-xs font-semibold text-primary">Daily Revenue</span>
           </div>
@@ -148,7 +139,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-base font-semibold">Order Volume Trend</h2>
-              <p className="text-xs text-muted-foreground">Daily processed deliveries</p>
+              <p className="text-xs text-muted-foreground">Orders per day, last 7 days</p>
             </div>
             <span className="text-xs font-semibold text-primary">Total Orders</span>
           </div>

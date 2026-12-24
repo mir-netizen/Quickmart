@@ -9,17 +9,24 @@ export function useCart() {
   const store = useStoreSnapshot();
   const cart = store.cart;
   const shop = store.shops.find((item) => item.id === cart.shopId) ?? null;
-  const lines = cart.items.map((item) => {
-    const listing = store.listings.find((row) => row.id === item.listingId)!;
-    const product = store.catalog.find((row) => row.id === item.productId)!;
-    return { ...item, listing, product, lineTotal: listing.price * item.quantity };
+  // Items whose listing/product isn't loaded (e.g. just delisted) are skipped instead of crashing the page.
+  const lines = cart.items.flatMap((item) => {
+    const listing = store.listings.find((row) => row.id === item.listingId);
+    const product = store.catalog.find((row) => row.id === item.productId);
+    return listing && product ? [{ ...item, listing, product, lineTotal: listing.price * item.quantity }] : [];
   });
-  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-  const coupon = store.coupons.find((item) => item.code === cart.couponCode) ?? null;
-  const discount = coupon && subtotal >= coupon.minSubtotal ? coupon.amount : 0;
-  const deliveryFee = lines.length ? DEFAULT_DELIVERY_FEE : 0;
-  const total = subtotal + deliveryFee - discount;
-  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  // Amounts come from the server whenever available, so what the customer sees is exactly what they're charged.
+  const localSubtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const pricing = cart.pricing ?? {
+    subtotal: localSubtotal,
+    discount: 0,
+    deliveryFee: lines.length ? DEFAULT_DELIVERY_FEE : 0,
+    total: localSubtotal + (lines.length ? DEFAULT_DELIVERY_FEE : 0),
+  };
+  const { subtotal, discount, deliveryFee, total } = pricing;
+  const coupon = cart.coupon ?? null;
+  const couponError = cart.couponError ?? null;
+  const count = cart.items.reduce((sum, line) => sum + line.quantity, 0);
 
   return {
     cart,
@@ -31,6 +38,7 @@ export function useCart() {
     total,
     count,
     coupon,
+    couponError,
     async add(listingId: string, quantity = 1) {
       const next = await cartService.addToCart({ listingId, quantity });
       toast.success("Added to cart");
@@ -47,6 +55,9 @@ export function useCart() {
     async applyCoupon(code: string) {
       await cartService.applyCoupon(code);
       toast.success("Coupon applied");
+    },
+    async removeCoupon() {
+      await cartService.removeCoupon();
     },
     async clear() {
       await cartService.clearCart();

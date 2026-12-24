@@ -166,7 +166,7 @@ export default function AdminUserDetailPage({ params }: { params: Promise<{ user
                 <div key={order.id} className="flex items-center justify-between py-3">
                   <div>
                     <Link href={`/admin/orders/${order.id}`} className="font-mono text-sm font-semibold hover:underline">
-                      {order.id}
+                      {order.orderNumber ?? order.id}
                     </Link>
                     <p className="text-xs text-muted-foreground">
                       {orderShop?.name} · {order.items.length} items · {formatDateTime(order.createdAt)}

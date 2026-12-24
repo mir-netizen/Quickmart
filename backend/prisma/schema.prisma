@@ -1,0 +1,687 @@
+// QuickMart Database Schema
+// Uses MySQL for local development, designed for PostgreSQL migration readiness.
+// All monetary values stored in integer paise (₹1 = 100 paise).
+// All timestamps in UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── USERS & AUTH ─────────────────────────────────────────────────────────────
+
+model User {
+  id                String        @id @default(uuid()) @db.VarChar(36)
+  name              String        @db.VarChar(120)
+  email             String?       @unique @db.VarChar(255)
+  phone             String        @unique @db.VarChar(20) // E.164, e.g. +919876543210
+  passwordHash      String?       @db.VarChar(255) // null for OTP-only accounts; removed when Cognito takes over
+  externalAuthId    String?       @unique @db.VarChar(128) // identity-provider subject (Cognito `sub`) once migrated
+  status            String        @default("active") @db.VarChar(20) // active | suspended
+  emailVerified     Boolean       @default(false)
+  phoneVerified     Boolean       @default(false)
+  avatarInitials    String        @db.VarChar(4)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  deletedAt         DateTime?
+
+  roles             UserRole[]
+  sessions          Session[]
+  customerProfile   CustomerProfile?
+  merchantProfile   MerchantProfile?
+  addresses         Address[]
+  carts             Cart[]
+  orders            Order[]
+  reviews           Review[]
+  notifications     Notification[]
+  auditLogsAsActor  AuditLog[]    @relation("AuditActor")
+  inventoryAdjustments InventoryAdjustment[] @relation("AdjustmentActor")
+  couponRedemptions CouponRedemption[]
+
+  @@index([status])
+  @@map("users")
+}
+
+model UserRole {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  role      String   @db.VarChar(20) // CUSTOMER | MERCHANT | ADMIN
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+  @@map("user_roles")
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  userId       String   @db.VarChar(36)
+  tokenHash    String   @unique @db.VarChar(255)
+  userAgent    String?  @db.VarChar(500)
+  ipAddress    String?  @db.VarChar(45)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  revokedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// One-time passcodes for phone verification and OTP login (mirrors Cognito's confirm-sign-up / custom-auth challenge).
+model OtpChallenge {
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  phone      String    @db.VarChar(20)
+  codeHash   String    @db.VarChar(64) // HMAC-SHA256, never the raw code
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([expiresAt])
+  @@map("otp_challenges")
+}
+
+model CustomerProfile {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  userId          String   @unique @db.VarChar(36)
+  defaultAddressId String? @db.VarChar(36)
+  preferences     Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customer_profiles")
+}
+
+model MerchantProfile {
+  id               String   @id @default(uuid()) @db.VarChar(36)
+  userId           String   @unique @db.VarChar(36)
+  businessName     String?  @db.VarChar(200)
+  businessPhone    String?  @db.VarChar(20)
+  panNumber        String?  @db.VarChar(20)
+  gstNumber        String?  @db.VarChar(20)
+  verificationStatus String @default("pending") @db.VarChar(20) // pending | verified | rejected
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shops Shop[]
+
+  @@map("merchant_profiles")
+}
+
+// ─── ADDRESSES ───────────────────────────────────────────────────────────────
+
+model Address {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  userId      String   @db.VarChar(36)
+  label       String   @db.VarChar(20) // Home | Office | Other
+  recipientName String? @db.VarChar(120)
+  phone       String?  @db.VarChar(20)
+  line1       String   @db.VarChar(300)
+  line2       String?  @db.VarChar(300)
+  landmark    String?  @db.VarChar(200)
+  city        String   @db.VarChar(100)
+  state       String?  @db.VarChar(100)
+  pincode     String   @db.VarChar(10)
+  latitude    Float?
+  longitude   Float?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// ─── SHOPS ───────────────────────────────────────────────────────────────────
+
+model Shop {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  merchantId      String   @db.VarChar(36)
+  name            String   @db.VarChar(200)
+  slug            String   @unique @db.VarChar(200)
+  description     String?  @db.Text
+  phone           String   @db.VarChar(20)
+  address         String   @db.VarChar(500)
+  city            String   @db.VarChar(100)
+  state           String?  @db.VarChar(100)
+  pincode         String   @db.VarChar(10)
+  latitude        Float?
+  longitude       Float?
+  deliveryRadiusKm Float   @default(4.0)
+  openTime        String   @db.VarChar(10) // HH:mm
+  closeTime       String   @db.VarChar(10) // HH:mm
+  image           String?  @db.VarChar(500)
+  banner          String?  @db.VarChar(500)
+  approvalStatus  String   @default("DRAFT") @db.VarChar(20) // DRAFT (being set up) | PENDING (submitted for review) | APPROVED | REJECTED | SUSPENDED
+  operationalStatus String @default("CLOSED") @db.VarChar(20) // OPEN | CLOSED | TEMPORARILY_UNAVAILABLE
+  rating          Float    @default(0)
+  reviewCount     Int      @default(0)
+  distanceKm      Float    @default(0)
+  etaMin          Int      @default(20)
+  etaMax          Int      @default(30)
+  approvedAt      DateTime?
+  approvedBy      String?  @db.VarChar(36)
+  rejectedAt      DateTime?
+  rejectedBy      String?  @db.VarChar(36)
+  rejectionReason String?  @db.Text
+  submittedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  merchant         MerchantProfile    @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  documents        ShopDocument[]
+  listings         ShopListing[]
+  orders           Order[]
+  reviews          Review[]
+  subscription     ShopSubscription?
+  paymentSettings  ShopPaymentSetting?
+  carts            Cart[]
+  ownProducts      Product[]
+
+  @@index([merchantId])
+  @@index([approvalStatus])
+  @@index([operationalStatus])
+  @@map("shops")
+}
+
+model ShopDocument {
+  id           String    @id @default(uuid()) @db.VarChar(36)
+  shopId       String    @db.VarChar(36)
+  documentType String    @db.VarChar(50) // GST | FSSAI | PAN | OTHER
+  name         String    @db.VarChar(200)
+  storageKey   String?   @db.VarChar(500) // file in the storage provider (null only for legacy seed rows)
+  contentType  String?   @db.VarChar(100)
+  sizeBytes    Int?
+  originalName String?   @db.VarChar(255)
+  uploadedBy   String?   @db.VarChar(36)
+  reviewStatus String    @default("submitted") @db.VarChar(20) // submitted | verified | rejected
+  reviewNotes  String?   @db.Text
+  reviewedBy   String?   @db.VarChar(36)
+  uploadedAt   DateTime  @default(now())
+  reviewedAt   DateTime?
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, documentType])
+  @@map("shop_documents")
+}
+
+// ─── CATALOG & PRODUCTS ──────────────────────────────────────────────────────
+
+model Category {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @db.VarChar(100)
+  slug        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  icon        String?  @db.VarChar(50)
+  image       String?  @db.VarChar(500)
+  parentId    String?  @db.VarChar(36)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+  products Product[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @db.VarChar(200)
+  slug        String   @unique @db.VarChar(200)
+  brand       String?  @db.VarChar(100)
+  description String?  @db.Text
+  unit        String   @db.VarChar(50) // "1 L", "500 g", "6 pcs"
+  categoryId  String   @db.VarChar(36)
+  mrpPaise    Int      // MRP in paise
+  image       String?  @db.VarChar(500) // external image URL (platform catalogue)
+  imageKey    String?  @db.VarChar(500) // uploaded photo in storage (merchant products)
+  shopId      String?  @db.VarChar(36) // set = created by this shop for itself; null = platform catalogue
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shop     Shop?         @relation(fields: [shopId], references: [id], onDelete: Restrict) // a shop with its own products cannot be deleted by accident
+  listings ShopListing[]
+
+  @@index([categoryId])
+  @@index([active])
+  @@index([shopId])
+  @@map("products")
+}
+
+// ─── SHOP LISTINGS & INVENTORY ──────────────────────────────────────────────
+
+model ShopListing {
+  id               String   @id @default(uuid()) @db.VarChar(36)
+  shopId           String   @db.VarChar(36)
+  productId        String   @db.VarChar(36)
+  pricePaise       Int      // shop-specific selling price in paise
+  status           String   @default("active") @db.VarChar(20) // active | disabled | out_of_stock
+  lowStockThreshold Int     @default(5)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  inventory Inventory?
+  cartItems CartItem[]
+  orderItems OrderItem[]
+  adjustments InventoryAdjustment[]
+
+  @@unique([shopId, productId])
+  @@index([shopId])
+  @@index([productId])
+  @@index([status])
+  @@map("shop_listings")
+}
+
+model Inventory {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  listingId       String   @unique @db.VarChar(36)
+  physicalStock   Int      @default(0)
+  reservedStock   Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  listing ShopListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("inventory")
+}
+
+model InventoryAdjustment {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  listingId       String   @db.VarChar(36)
+  adjustmentType  String   @db.VarChar(30) // STOCK_RECEIVED | MANUAL_CORRECTION | DAMAGE | EXPIRED | RETURN | ORDER_RESERVATION | ORDER_RELEASE | ORDER_FULFILLMENT
+  quantityChange  Int
+  previousQty     Int
+  resultingQty    Int
+  reason          String?  @db.VarChar(500)
+  actorId         String?  @db.VarChar(36)
+  orderId         String?  @db.VarChar(36)
+  createdAt       DateTime @default(now())
+
+  listing ShopListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  actor   User?       @relation("AdjustmentActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([listingId])
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("inventory_adjustments")
+}
+
+// ─── CART ─────────────────────────────────────────────────────────────────────
+
+model Cart {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  customerId String   @db.VarChar(36)
+  shopId     String?  @db.VarChar(36)
+  couponCode String?  @db.VarChar(50)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer User  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  shop     Shop? @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  items    CartItem[]
+
+  @@unique([customerId])
+  @@index([shopId])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  cartId    String   @db.VarChar(36)
+  listingId String   @db.VarChar(36)
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart    Cart        @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  listing ShopListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, listingId])
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+// ─── ORDERS ──────────────────────────────────────────────────────────────────
+
+model Order {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  orderNumber     String   @unique @db.VarChar(20)
+  customerId      String   @db.VarChar(36)
+  shopId          String   @db.VarChar(36)
+  status          String   @default("PLACED") @db.VarChar(30) // PLACED | ACCEPTED | PREPARING | READY_FOR_PICKUP | PICKED_UP | OUT_FOR_DELIVERY | DELIVERED | CANCELLED | REJECTED
+  paymentStatus   String   @default("PENDING") @db.VarChar(30) // PENDING | PAYMENT_SUBMITTED | PAID | FAILED | CANCELLED | REFUNDED
+  paymentMethod   String   @db.VarChar(20) // upi | card | cod
+  currency        String   @default("INR") @db.VarChar(3)
+  subtotalPaise   Int
+  discountPaise   Int      @default(0)
+  deliveryFeePaise Int     @default(0)
+  platformFeePaise Int     @default(0)
+  taxPaise        Int      @default(0)
+  totalPaise      Int
+  deliveryAddress Json     // Snapshot of address at order time
+  customerNotes   String?  @db.Text
+  cancellationReason String? @db.Text
+  etaMinutes      Int?
+  couponCode      String?  @db.VarChar(50) // snapshot of the coupon applied at checkout
+  idempotencyKey  String?  @db.VarChar(100) // client-supplied; unique per customer
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  shop       Shop     @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  items      OrderItem[]
+  statusHistory OrderStatusHistory[]
+  payments   Payment[]
+  refunds    Refund[]
+  couponRedemption CouponRedemption?
+
+  @@unique([customerId, idempotencyKey])
+  @@index([customerId, createdAt])
+  @@index([shopId, status, createdAt])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id            String @id @default(uuid()) @db.VarChar(36)
+  orderId       String @db.VarChar(36)
+  listingId     String? @db.VarChar(36) // nullable: listing may be deleted later
+  productName   String @db.VarChar(200) // snapshot
+  brand         String? @db.VarChar(100) // snapshot
+  unit          String @db.VarChar(50) // snapshot
+  productId     String @db.VarChar(36) // for reference
+  unitPricePaise Int
+  mrpPaise      Int
+  quantity      Int
+  discountPaise Int    @default(0)
+  lineTotalPaise Int
+  createdAt     DateTime @default(now())
+
+  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  listing ShopListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  orderId        String   @db.VarChar(36)
+  previousStatus String?  @db.VarChar(30)
+  newStatus      String   @db.VarChar(30)
+  actorId        String?  @db.VarChar(36)
+  notes          String?  @db.VarChar(500)
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+// ─── PAYMENTS & REFUNDS ──────────────────────────────────────────────────────
+
+model Payment {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  orderId         String   @db.VarChar(36)
+  method          String   @db.VarChar(20) // upi | card | cod
+  status          String   @default("PENDING") @db.VarChar(30) // PENDING | PAYMENT_SUBMITTED | PAID | FAILED | CANCELLED | REFUNDED
+  amountPaise     Int
+  paymentRef      String?  @db.VarChar(200) // External reference
+  payerRef        String?  @unique @db.VarChar(200) // Customer-submitted UPI reference (UTR); never reused across orders
+  qrStorageKey    String?  @db.VarChar(500)
+  verifiedBy      String?  @db.VarChar(36)
+  verifiedAt      DateTime?
+  failureReason   String?  @db.VarChar(500)
+  submittedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds Refund[]
+  events  PaymentEvent[]
+
+  @@index([orderId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Refund {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  paymentId    String   @db.VarChar(36)
+  orderId      String   @db.VarChar(36)
+  amountPaise  Int
+  reason       String?  @db.Text
+  status       String   @default("REQUESTED") @db.VarChar(20) // REQUESTED | APPROVED | REJECTED | PROCESSED
+  requestedBy  String?  @db.VarChar(36) // null = created automatically by the system
+  approvedBy   String?  @db.VarChar(36) // admin who approved or rejected
+  decisionNote String?  @db.VarChar(500)
+  decidedAt    DateTime?
+  refundRef    String?  @db.VarChar(100) // reference of the money sent back to the customer
+  processedBy  String?  @db.VarChar(36)
+  processedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([status])
+  @@map("refunds")
+}
+
+/// Append-only history of everything that happened to a payment and its refunds. Never updated or deleted by the app.
+model PaymentEvent {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  paymentId   String   @db.VarChar(36)
+  orderId     String   @db.VarChar(36)
+  type        String   @db.VarChar(40) // SUBMITTED | CONFIRMED | REJECTED | EXPIRED | COD_COLLECTED | REFUND_REQUESTED | REFUND_APPROVED | REFUND_REJECTED | REFUND_PROCESSED
+  actorId     String?  @db.VarChar(36) // null = system
+  actorRole   String   @db.VarChar(20) // CUSTOMER | MERCHANT | ADMIN | SYSTEM
+  reference   String?  @db.VarChar(200) // UTR or refund reference involved
+  amountPaise Int?
+  note        String?  @db.VarChar(500)
+  createdAt   DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@index([orderId])
+  @@index([reference])
+  @@map("payment_events")
+}
+
+// ─── SHOP PAYMENT SETTINGS ──────────────────────────────────────────────────
+
+model ShopPaymentSetting {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  shopId       String   @unique @db.VarChar(36)
+  upiId        String?  @db.VarChar(100)
+  displayName  String?  @db.VarChar(200)
+  qrImageKey   String?  @db.VarChar(500)
+  qrContentType String? @db.VarChar(100)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@map("shop_payment_settings")
+}
+
+// ─── REVIEWS ─────────────────────────────────────────────────────────────────
+
+model Review {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  customerId      String   @db.VarChar(36)
+  shopId          String   @db.VarChar(36)
+  orderId         String?  @db.VarChar(36)
+  productId       String?  @db.VarChar(36)
+  rating          Int      // 1-5
+  comment         String?  @db.Text
+  moderationStatus String  @default("approved") @db.VarChar(20) // pending | approved | rejected
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customer User @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  shop     Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, orderId])
+  @@index([shopId])
+  @@index([customerId])
+  @@map("reviews")
+}
+
+// ─── SUBSCRIPTIONS ───────────────────────────────────────────────────────────
+
+model ShopSubscription {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  shopId          String   @unique @db.VarChar(36)
+  planId          String   @db.VarChar(50) // basic | premium
+  status          String   @default("ACTIVE") @db.VarChar(20) // ACTIVE | PAYMENT_DUE | OVERDUE | SUSPENDED | CANCELLED
+  startDate       DateTime
+  renewalDate     DateTime
+  graceEndDate    DateTime?
+  suspendedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  shop     Shop                   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoices SubscriptionInvoice[]
+
+  @@map("shop_subscriptions")
+}
+
+model SubscriptionInvoice {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  subscriptionId String   @db.VarChar(36)
+  shopId         String   @db.VarChar(36)
+  amountPaise    Int
+  billingStart   DateTime
+  billingEnd     DateTime
+  dueDate        DateTime
+  paymentStatus  String   @default("PENDING") @db.VarChar(20) // PENDING | PAID | OVERDUE
+  paymentRef     String?  @db.VarChar(200)
+  verifiedBy     String?  @db.VarChar(36)
+  paidAt         DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  subscription ShopSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@index([dueDate, paymentStatus])
+  @@map("subscription_invoices")
+}
+
+// ─── NOTIFICATIONS ───────────────────────────────────────────────────────────
+
+model Notification {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  recipientId     String   @db.VarChar(36)
+  type            String   @db.VarChar(50) // ORDER_PLACED | ORDER_ACCEPTED | SHOP_APPROVED | PAYMENT_VERIFIED etc.
+  title           String   @db.VarChar(200)
+  message         String   @db.Text
+  relatedEntity   String?  @db.VarChar(50) // order | shop | payment
+  relatedEntityId String?  @db.VarChar(36)
+  readAt          DateTime?
+  createdAt       DateTime @default(now())
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
+  @@map("notifications")
+}
+
+// ─── AUDIT LOG ───────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  actorId    String?  @db.VarChar(36)
+  action     String   @db.VarChar(100) // SHOP_APPROVED | USER_SUSPENDED | PAYMENT_VERIFIED etc.
+  targetType String   @db.VarChar(50) // shop | user | order | payment
+  targetId   String   @db.VarChar(36)
+  metadata   Json?
+  ipAddress  String?  @db.VarChar(45)
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ─── COUPONS ─────────────────────────────────────────────────────────────────
+
+model Coupon {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  code         String   @unique @db.VarChar(50)
+  label        String   @db.VarChar(200)
+  amountPaise  Int
+  minSubtotalPaise Int
+  active       Boolean  @default(true)
+  expiresAt    DateTime?
+  usageLimit   Int?     // total redemptions allowed across all customers; null = unlimited
+  usedCount    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  redemptions CouponRedemption[]
+
+  @@map("coupons")
+}
+
+/// One row per (coupon, customer): a coupon can be used once per customer, and the row is tied to the order that used it.
+model CouponRedemption {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  couponId  String   @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  orderId   String   @unique @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, userId])
+  @@map("coupon_redemptions")
+}
+
+// ─── COUNTERS ────────────────────────────────────────────────────────────────
+
+/// Gap-tolerant sequence generator (order numbers). Incremented atomically in SQL.
+model Counter {
+  name  String @id @db.VarChar(30)
+  value Int
+
+  @@map("counters")
+}

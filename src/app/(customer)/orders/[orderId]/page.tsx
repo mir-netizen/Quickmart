@@ -1,11 +1,14 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Clock, MapPin, Store, FastForward } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, Store } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreSnapshot } from "@/hooks/use-async";
+import { syncOrders } from "@/services/sync";
 import { orderService } from "@/services/order.service";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
+import { CustomerPaymentPanel } from "@/components/shared/payment-panel";
 import { OrderStatusTimeline } from "@/components/shared/order-status-timeline";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { PriceBreakdown } from "@/components/shared/price-breakdown";
@@ -17,7 +20,12 @@ import { formatDateTime, formatInr } from "@/lib/format";
 export default function CustomerOrderDetailPage({ params }: { params: Promise<{ orderId: string }> }) {
   const resolvedParams = use(params);
   const store = useStoreSnapshot();
-  const [advancing, setAdvancing] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    void syncOrders();
+  }, []);
 
   const order = store.orders.find((item) => item.id === resolvedParams.orderId);
   if (!order) {
@@ -35,17 +43,19 @@ export default function CustomerOrderDetailPage({ params }: { params: Promise<{ 
 
   const shop = store.shops.find((item) => item.id === order.shopId);
   const address = store.addresses.find((item) => item.id === order.addressId);
-  const isTerminal = ["delivered", "cancelled", "rejected"].includes(order.status);
+  // Mirrors the server rule: cancellable until the shop starts preparing the order.
+  const canCancel = order.status === "placed" || order.status === "accepted";
 
-  async function handleAdvance() {
-    setAdvancing(true);
+  async function cancelOrder() {
+    setCancelling(true);
     try {
-      const updated = await orderService.advanceOrder(order!.id);
-      toast.success(`Order status updated to "${updated.status.replaceAll("_", " ")}"`);
+      await orderService.cancelOrder(order!.id);
+      toast.success("Order cancelled");
+      setConfirmCancel(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not advance order");
+      toast.error(err instanceof Error ? err.message : "Could not cancel the order");
     } finally {
-      setAdvancing(false);
+      setCancelling(false);
     }
   }
 
@@ -55,24 +65,28 @@ export default function CustomerOrderDetailPage({ params }: { params: Promise<{ 
         <Link href="/orders" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to orders
         </Link>
-        {!isTerminal && (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="gap-2 border shadow-sm"
-            onClick={handleAdvance}
-            disabled={advancing}
-          >
-            <FastForward className="h-4 w-4 text-primary" />
-            {advancing ? "Advancing..." : "Simulate Next Status"}
+        {canCancel ? (
+          <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmCancel(true)}>
+            Cancel order
           </Button>
-        )}
+        ) : null}
       </div>
+
+      <ConfirmationDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title="Cancel this order?"
+        description="The shop will be notified and any coupon you used becomes available again."
+        confirmLabel="Cancel order"
+        destructive
+        loading={cancelling}
+        onConfirm={() => void cancelOrder()}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-6">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="font-display text-3xl font-semibold">{order.id}</h1>
+            <h1 className="font-display text-3xl font-semibold">{order.orderNumber ?? order.id}</h1>
             <StatusBadge status={order.status} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -162,6 +176,8 @@ export default function CustomerOrderDetailPage({ params }: { params: Promise<{ 
               </p>
             </Card>
           )}
+
+          <CustomerPaymentPanel orderId={order.id} />
 
           {/* Price Breakdown */}
           <Card className="p-5">

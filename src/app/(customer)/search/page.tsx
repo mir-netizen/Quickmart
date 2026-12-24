@@ -19,7 +19,7 @@ function SearchResults() {
     .slice(0, 24);
 
   if (!q) {
-    return <EmptyState title="Search QuickMart" description="Try milk, bread, or a shop name." />;
+    return <EmptyState title="Search OneClick" description="Try milk, bread, or a shop name." />;
   }
 
   return (

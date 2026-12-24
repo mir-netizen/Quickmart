@@ -16,7 +16,7 @@ export function OrderCard({
     <Link href={href} className="flex items-center justify-between rounded-2xl border bg-card p-4 shadow-card">
       <div>
         <p className="font-medium">
-          {order.id}
+          {order.orderNumber ?? order.id}
           {shopName ? ` · ${shopName}` : ""}
         </p>
         <p className="text-sm text-muted-foreground">

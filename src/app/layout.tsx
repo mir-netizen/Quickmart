@@ -7,7 +7,7 @@ const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
 const display = Fraunces({ subsets: ["latin"], variable: "--font-display" });
 
 export const metadata: Metadata = {
-  title: "QuickMart — groceries in minutes",
+  title: "OneClick — groceries in minutes",
   description: "Hyperlocal multi-vendor commerce frontend for customers, merchants, and operators.",
 };
 

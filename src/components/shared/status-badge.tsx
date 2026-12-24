@@ -6,6 +6,7 @@ const orderMap: Record<OrderStatus, { label: string; variant: "default" | "succe
   accepted: { label: "Accepted", variant: "default" },
   preparing: { label: "Preparing", variant: "default" },
   ready: { label: "Ready", variant: "success" },
+  picked_up: { label: "Picked up", variant: "default" },
   out_for_delivery: { label: "Out for delivery", variant: "default" },
   delivered: { label: "Delivered", variant: "success" },
   cancelled: { label: "Cancelled", variant: "danger" },
@@ -23,6 +24,10 @@ export function StatusBadge({
   }
   const labels: Record<string, { label: string; variant: "success" | "warning" | "danger" | "default" | "secondary" }> = {
     active: { label: "Active", variant: "success" },
+    draft: { label: "Draft", variant: "secondary" },
+    submitted: { label: "Awaiting confirmation", variant: "warning" },
+    cancelled: { label: "Cancelled", variant: "secondary" },
+    verified: { label: "Verified", variant: "success" },
     pending: { label: "Pending", variant: "warning" },
     rejected: { label: "Rejected", variant: "danger" },
     suspended: { label: "Suspended", variant: "danger" },

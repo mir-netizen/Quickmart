@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
 import type { OrderEvent, OrderStatus } from "@/types";
 
-const steps: Array<{ key: OrderStatus; label: string }> = [
+const STEPS: Array<{ key: OrderStatus; label: string }> = [
   { key: "placed", label: "Order placed" },
   { key: "accepted", label: "Shop accepted" },
   { key: "preparing", label: "Preparing" },
@@ -13,6 +13,11 @@ const steps: Array<{ key: OrderStatus; label: string }> = [
 ];
 
 export function OrderStatusTimeline({ status, events }: { status: OrderStatus; events: OrderEvent[] }) {
+  // Pickup orders go ready → picked up → delivered instead of out for delivery.
+  const pickup = status === "picked_up" || events.some((e) => e.status === "picked_up");
+  const steps = pickup
+    ? STEPS.map((s) => (s.key === "out_for_delivery" ? { key: "picked_up" as OrderStatus, label: "Picked up by customer" } : s))
+    : STEPS;
   const currentIndex = steps.findIndex((step) => step.key === status);
   return (
     <ol className="space-y-4">

@@ -17,7 +17,7 @@ import type { OrderStatus } from "@/types";
 export default function MerchantOrdersPage() {
   const { user } = useAuth();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const shopId = user?.shopId ?? "";
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -32,7 +32,7 @@ export default function MerchantOrdersPage() {
       if (!searchQuery) return true;
       const q = searchQuery.toLowerCase();
       const customer = store.users.find((u) => u.id === order.customerId);
-      return order.id.toLowerCase().includes(q) || customer?.name.toLowerCase().includes(q);
+      return order.id.toLowerCase().includes(q) || (order.orderNumber ?? "").toLowerCase().includes(q) || customer?.name.toLowerCase().includes(q);
     });
 
   const filterTabs = [
@@ -109,7 +109,7 @@ export default function MerchantOrdersPage() {
                   const customer = store.users.find((u) => u.id === order.customerId);
                   return (
                     <TableRow key={order.id}>
-                      <TableCell className="font-mono font-medium">{order.id}</TableCell>
+                      <TableCell className="font-mono font-medium">{order.orderNumber ?? order.id}</TableCell>
                       <TableCell>
                         <p className="font-medium">{customer?.name ?? "Customer"}</p>
                         <p className="text-xs text-muted-foreground">{customer?.phone}</p>

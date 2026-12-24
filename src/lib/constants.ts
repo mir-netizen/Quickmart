@@ -7,12 +7,6 @@ export const AUTH_KEY = "quickmart-auth-v1";
 /** Seeded “today” so dashboard KPIs stay consistent in the frontend prototype. */
 export const DEMO_TODAY = "2026-09-28";
 
-export const DEMO_PASSWORDS = {
-  customer: "demo123",
-  merchant: "demo123",
-  admin: "demo123",
-} as const;
-
 export const ORDER_FLOW = [
   "placed",
   "accepted",

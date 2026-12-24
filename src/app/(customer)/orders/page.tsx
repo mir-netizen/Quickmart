@@ -1,14 +1,20 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { formatDateTime, formatInr } from "@/lib/format";
+import { syncOrders } from "@/services/sync";
 
 export default function CustomerOrdersPage() {
   const { user } = useAuth();
+
+  useEffect(() => {
+    void syncOrders();
+  }, []);
   const orders = useStoreSnapshot().orders.filter((order) => order.customerId === user?.id);
 
   if (!user) {
@@ -28,7 +34,7 @@ export default function CustomerOrdersPage() {
             <li key={order.id}>
               <Link href={`/orders/${order.id}`} className="flex items-center justify-between rounded-2xl border bg-card p-4 shadow-card">
                 <div>
-                  <p className="font-medium">{order.id} · {shop?.name}</p>
+                  <p className="font-medium">{order.orderNumber ?? order.id} · {shop?.name}</p>
                   <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)} · {order.items.length} items</p>
                 </div>
                 <div className="text-right">

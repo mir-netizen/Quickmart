@@ -35,6 +35,7 @@ export default function AdminShopsPage() {
     { key: "all", label: "All Vendors" },
     { key: "active", label: "Active" },
     { key: "pending", label: `Pending Approvals (${pendingCount})` },
+    { key: "draft", label: "Drafts" },
     { key: "suspended", label: "Suspended" },
     { key: "rejected", label: "Rejected" },
   ];

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { OpsShell, type NavItem } from "@/components/ops/ops-shell";
 import { PortalGuard } from "@/components/shared/portal-guard";
+import { syncOrders } from "@/services/sync";
 
 const adminNavItems: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -31,6 +33,16 @@ const adminNavItems: NavItem[] = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    if (pathname !== "/admin/login") {
+      void syncOrders();
+      const interval = setInterval(() => {
+        void syncOrders();
+      }, 4000);
+      return () => clearInterval(interval);
+    }
+  }, [pathname]);
 
   if (pathname === "/admin/login") {
     return <div className="theme-admin min-h-screen bg-background text-foreground">{children}</div>;

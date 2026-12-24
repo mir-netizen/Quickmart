@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AccountSecurity } from "@/components/shared/account-security";
 
 export default function AdminSettingsPage() {
   const { user } = useAuth();
@@ -54,7 +55,7 @@ export default function AdminSettingsPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Email</Label>
-              <Input value={user?.email ?? "admin@quickmart.demo"} disabled className="bg-muted opacity-80" />
+              <Input value={user?.email ?? ""} disabled className="bg-muted opacity-80" />
             </div>
           </div>
         </Card>
@@ -116,6 +117,8 @@ export default function AdminSettingsPage() {
             </div>
           </form>
         </Card>
+
+        <AccountSecurity allowDelete={false} />
 
         {/* System Simulation & Reset */}
         <Card className="p-6 border-destructive/20">

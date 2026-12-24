@@ -36,7 +36,7 @@ export default function MerchantShopEditPage() {
   const router = useRouter();
   const { user } = useAuth();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const shopId = user?.shopId ?? "";
   const shop = store.shops.find((s) => s.id === shopId);
 
   const form = useForm<ShopFormData>({

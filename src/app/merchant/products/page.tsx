@@ -20,7 +20,7 @@ import type { ListingStatus } from "@/types";
 export default function MerchantProductsPage() {
   const { user } = useAuth();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const shopId = user?.shopId ?? "";
 
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");

@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { AccountSecurity } from "@/components/shared/account-security";
 
 export default function MerchantSettingsPage() {
   const { user } = useAuth();
   const resetDemo = useResetDemo();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const shopId = user?.shopId ?? "";
   const shop = store.shops.find((s) => s.id === shopId);
 
   return (
@@ -51,8 +52,8 @@ export default function MerchantSettingsPage() {
               <Input value={user?.phone ?? ""} disabled className="bg-muted opacity-80" />
             </div>
             <div className="space-y-1.5">
-              <Label>Assigned Shop ID</Label>
-              <Input value={shopId} disabled className="bg-muted opacity-80 font-mono" />
+              <Label>Shop</Label>
+              <Input value={shop?.name ?? ""} disabled className="bg-muted opacity-80" />
             </div>
           </div>
         </Card>
@@ -84,6 +85,9 @@ export default function MerchantSettingsPage() {
             </label>
           </div>
         </Card>
+
+        <AccountSecurity allowDelete={false} />
+        <p className="text-xs text-muted-foreground">To close a shop account, contact the platform.</p>
 
         {/* Simulation / Demo Reset */}
         <Card className="p-6 border-destructive/20">

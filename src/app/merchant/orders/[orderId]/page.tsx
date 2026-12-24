@@ -13,6 +13,7 @@ import { OrderStatusTimeline } from "@/components/shared/order-status-timeline";
 import { PriceBreakdown } from "@/components/shared/price-breakdown";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { ErrorState } from "@/components/shared/error-state";
+import { ShopPaymentPanel } from "@/components/shared/payment-panel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatDateTime, formatInr } from "@/lib/format";
@@ -22,7 +23,7 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
   const resolvedParams = use(params);
   const { user } = useAuth();
   const store = useStoreSnapshot();
-  const shopId = user?.shopId ?? "shop-01";
+  const shopId = user?.shopId ?? "";
 
   const [loading, setLoading] = useState(false);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
@@ -48,7 +49,7 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
     setLoading(true);
     try {
       const updated = await orderService.advanceOrder(order!.id, nextStatus);
-      toast.success(`Order #${order!.id} moved to "${updated.status.replaceAll("_", " ")}"`);
+      toast.success(`Order ${order!.orderNumber ?? order!.id} moved to "${updated.status.replaceAll("_", " ")}"`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update order");
     } finally {
@@ -60,7 +61,7 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
     setLoading(true);
     try {
       await orderService.rejectOrder(order!.id);
-      toast.error(`Order #${order!.id} rejected and inventory released.`);
+      toast.success(`Order ${order!.orderNumber} rejected and stock released.`);
       setRejectDialogOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to reject order");
@@ -78,12 +79,12 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
       </div>
 
       <PageHeader
-        title={`Order ${order.id}`}
+        title={`Order ${order.orderNumber}`}
         description={`Received on ${formatDateTime(order.createdAt)}`}
         crumbs={[
           { label: "Merchant", href: "/merchant" },
           { label: "Orders", href: "/merchant/orders" },
-          { label: order.id },
+          { label: order.orderNumber },
         ]}
         actions={
           <div className="flex items-center gap-3">
@@ -102,9 +103,14 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
             )}
 
             {order.status === "accepted" && (
-              <Button disabled={loading} onClick={() => handleAdvance("preparing")}>
-                Start Preparing
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => setRejectDialogOpen(true)}>
+                  Reject
+                </Button>
+                <Button disabled={loading} onClick={() => handleAdvance("preparing")}>
+                  Start Preparing
+                </Button>
+              </div>
             )}
 
             {order.status === "preparing" && (
@@ -114,8 +120,19 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
             )}
 
             {order.status === "ready" && (
-              <Button disabled={loading} onClick={() => handleAdvance("out_for_delivery")}>
-                Dispatch for Delivery
+              <div className="flex gap-2">
+                <Button variant="outline" disabled={loading} onClick={() => handleAdvance("picked_up")}>
+                  Customer picked up
+                </Button>
+                <Button disabled={loading} onClick={() => handleAdvance("out_for_delivery")}>
+                  Dispatch for delivery
+                </Button>
+              </div>
+            )}
+
+            {order.status === "picked_up" && (
+              <Button disabled={loading} onClick={() => handleAdvance("delivered")}>
+                Complete order
               </Button>
             )}
 
@@ -194,6 +211,8 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
             </p>
           </Card>
 
+          <ShopPaymentPanel orderId={order.id} role="merchant" />
+
           {/* Pricing Breakdown */}
           <Card className="p-5">
             <h3 className="font-display text-base font-semibold">Order Financials</h3>
@@ -206,12 +225,12 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
               />
             </div>
             <div className="mt-4 border-t pt-3 text-xs text-muted-foreground flex justify-between">
-              <span>Platform Fee (retained)</span>
+              <span>Platform fee</span>
               <span>{formatInr(order.platformFee)}</span>
             </div>
             <div className="mt-1 text-xs font-semibold text-emerald-700 flex justify-between">
               <span>Your Net Payout</span>
-              <span>{formatInr(order.subtotal - order.platformFee)}</span>
+              <span>{formatInr(order.total - order.platformFee)}</span>
             </div>
           </Card>
         </div>
@@ -221,8 +240,8 @@ export default function MerchantOrderDetailPage({ params }: { params: Promise<{ 
       <ConfirmationDialog
         open={rejectDialogOpen}
         onOpenChange={setRejectDialogOpen}
-        title={`Reject Order #${order.id}?`}
-        description="This will cancel the order, release reserved inventory back to available stock, and notify the customer."
+        title={`Reject order ${order.orderNumber}?`}
+        description="This cancels the order, puts the reserved stock back on sale and notifies the customer. If the customer already paid, a refund is opened for admin approval."
         confirmLabel="Reject Order"
         destructive
         loading={loading}

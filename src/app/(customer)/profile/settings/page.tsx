@@ -13,10 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AccountSecurity } from "@/components/shared/account-security";
 
 const settingsSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
-  phone: z.string().regex(/^\d{10}$/, "Must be a 10-digit phone number"),
 });
 
 type SettingsFormData = z.infer<typeof settingsSchema>;
@@ -29,7 +29,6 @@ export default function CustomerSettingsPage() {
     resolver: zodResolver(settingsSchema),
     defaultValues: {
       name: user?.name ?? "",
-      phone: user?.phone ?? "",
     },
   });
 
@@ -49,7 +48,6 @@ export default function CustomerSettingsPage() {
     try {
       await userService.updateProfile(user!.id, {
         name: data.name,
-        phone: data.phone,
         avatarInitials: data.name
           .split(" ")
           .map((n) => n[0])
@@ -78,7 +76,7 @@ export default function CustomerSettingsPage() {
         <div className="space-y-6">
           <Card className="p-6">
             <h2 className="font-display text-lg font-semibold">Personal Information</h2>
-            <p className="text-xs text-muted-foreground">Update your display name and contact phone number.</p>
+            <p className="text-xs text-muted-foreground">Update your display name.</p>
 
             <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-4 max-w-md">
               <div className="space-y-1.5">
@@ -92,15 +90,13 @@ export default function CustomerSettingsPage() {
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email Address</Label>
                 <Input id="email" type="email" value={user.email} disabled className="bg-muted opacity-80 cursor-not-allowed" />
-                <p className="text-[11px] text-muted-foreground">Email address cannot be changed in demo mode.</p>
+                <p className="text-[11px] text-muted-foreground">Email address cannot be changed here.</p>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="phone">Phone Number</Label>
-                <Input id="phone" {...form.register("phone")} />
-                {form.formState.errors.phone && (
-                  <p className="text-xs text-destructive">{form.formState.errors.phone.message}</p>
-                )}
+                <Input id="phone" value={user.phone} disabled className="bg-muted opacity-80 cursor-not-allowed" />
+                <p className="text-[11px] text-muted-foreground">Your verified number is used to sign in and can&apos;t be edited here.</p>
               </div>
 
               <div className="pt-2">
@@ -110,6 +106,8 @@ export default function CustomerSettingsPage() {
               </div>
             </form>
           </Card>
+
+          <AccountSecurity allowDelete />
 
           <Card className="p-6 border-destructive/20">
             <h2 className="font-display text-lg font-semibold text-destructive">Demo Environment Controls</h2>

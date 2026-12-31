@@ -9,6 +9,7 @@ import { prisma } from './config/database.js';
 import { isRedisAvailable } from './config/redis.js';
 import { errorHandler } from './middleware/error-handler.middleware.js';
 import { apiRateLimiter } from './middleware/rate-limit.middleware.js';
+import { runJobsOnRequest } from './jobs/on-request.js';
 
 // Module routes
 import { authRoutes } from './modules/auth/auth.routes.js';
@@ -31,7 +32,12 @@ import { adminRoutes } from './modules/admin/admin.routes.js';
 import { reviewRoutes } from './modules/reviews/review.routes.js';
 import { notificationRoutes } from './modules/notifications/notification.routes.js';
 
-export function createApp() {
+export interface AppOptions {
+  /** Running as serverless functions (Vercel): no timers, so background jobs are triggered by API requests. */
+  serverless?: boolean;
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Behind a load balancer the real client IP comes from X-Forwarded-For; needed for per-client rate limits.
@@ -92,6 +98,7 @@ export function createApp() {
   api.use('/reviews', reviewRoutes);
   api.use('/notifications', notificationRoutes);
 
+  if (options.serverless) app.use('/api/v1', runJobsOnRequest);
   app.use('/api/v1', api);
 
   // ─── 404 handler ────────────────────────────────────────────────

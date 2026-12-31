@@ -6,3 +6,5 @@ uploads/
 coverage/
 .DS_Store
 backups/
+.env.*
+!.env.example

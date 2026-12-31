@@ -60,6 +60,8 @@ export interface Category {
   description: string;
   icon: string;
   image: string;
+  /** Visible products in this category (all shops). */
+  productCount?: number;
 }
 
 export interface ShopHours {
@@ -139,6 +141,15 @@ export interface CartItem {
   productId: string;
   shopId: string;
   quantity: number;
+  /** Details sent by the server so the cart never needs the whole catalogue. */
+  name?: string;
+  brand?: string;
+  unit?: string;
+  image?: string;
+  price?: number;
+  lineTotal?: number;
+  available?: number;
+  onSale?: boolean;
 }
 
 /** Amounts computed by the server; the checkout charges exactly these. */
@@ -151,6 +162,7 @@ export interface CartPricing {
 
 export interface Cart {
   shopId: string | null;
+  shopName?: string | null;
   items: CartItem[];
   couponCode: string | null;
   coupon?: Coupon | null;
@@ -187,6 +199,8 @@ export interface Order {
   /** Human-facing reference (ORD-1234). Show this, never the internal id. */
   orderNumber: string;
   couponCode?: string | null;
+  /** The shop's name and picture, sent with the order. */
+  shop?: { id: string; name: string; image: string };
   customerId: string;
   shopId: string;
   items: OrderItem[];
@@ -289,7 +303,7 @@ export type DayPoint = { date: string; day: string; orders: number; revenue: num
 export interface MerchantDashboard {
   todayOrders: number; todayRevenue: number; pendingOrders: number; activeOrders: number;
   totalOrders: number; deliveredOrders: number; totalRevenue: number; merchantEarnings: number;
-  totalProducts: number; last7Days: DayPoint[];
+  totalProducts: number; lowStockItems: number; last7Days: DayPoint[];
 }
 export interface MerchantEarnings {
   totalRevenue: number; platformFees: number; refunds: number; netEarnings: number; feeRate: number;
@@ -302,6 +316,7 @@ export interface PlatformAnalytics {
   platformFees: number; feeRate: number; todayOrders: number; todayGmv: number; last7Days: DayPoint[];
   topShops: { id: string; name: string; rating: number; orders: number; revenue: number }[];
   topProducts: { productId: string; name: string; brand: string; units: number; revenue: number }[];
+  lowStock: { listingId: string; productName: string; shopName: string; available: number }[];
 }
 
 /** Merchant onboarding state. */
@@ -347,4 +362,20 @@ export interface AppStore {
   payments: PaymentRecord[];
   refunds: Refund[];
   reviews: Review[];
+}
+
+/** A page of results from a paged endpoint. */
+export interface Page<T> { items: T[]; total: number; page: number; limit: number; hasMore: boolean }
+
+/** A product on sale in a shop, as returned by /listings/browse. */
+export interface BrowseItem { listing: ShopListing; product: CatalogProduct; shop: { id: string; name: string } }
+
+/** A message from a user to the platform (today: a shop owner asking to close their account). */
+export interface AccountRequest {
+  id: string; type: "CLOSE_ACCOUNT"; message: string; status: "open" | "completed" | "declined" | "withdrawn";
+  resolutionNote: string; createdAt: string; resolvedAt: string | null;
+}
+export interface AdminAccountRequest extends AccountRequest {
+  user: { id: string; name: string; phone: string };
+  shops: { id: string; name: string; status: string }[];
 }

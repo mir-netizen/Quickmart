@@ -6,12 +6,16 @@ import { slugify } from '../../shared/utils/index.js';
 export class CategoryController {
   async list(_req: Request, res: Response, next: NextFunction) {
     try {
-      const categories = await prisma.category.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
+      const [categories, counts] = await Promise.all([
+        prisma.category.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' } }),
+        prisma.product.groupBy({ by: ['categoryId'], where: { active: true }, _count: { _all: true } }),
+      ]);
       res.json({
         success: true,
         data: categories.map(c => ({
           id: c.id, name: c.name, slug: c.slug, description: c.description || '',
           icon: c.icon || '', image: c.image || '',
+          productCount: counts.find((x) => x.categoryId === c.id)?._count._all ?? 0,
         })),
       });
     } catch (error) { next(error); }

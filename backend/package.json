@@ -1,8 +1,8 @@
 {
-  "name": "quickmart-backend",
+  "name": "oneclick-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "QuickMart multi-vendor hyperlocal commerce backend",
+  "description": "OneClick multi-vendor hyperlocal commerce backend",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
@@ -24,7 +24,6 @@
   "dependencies": {
     "@prisma/client": "^6.2.0",
     "argon2": "^0.41.1",
-    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
@@ -39,7 +38,6 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@types/cookie-parser": "^1.4.8",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.7",

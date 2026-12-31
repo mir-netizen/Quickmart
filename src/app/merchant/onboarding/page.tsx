@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { DocumentType, ShopSetup } from "@/types";
+import { useFeatures } from "@/lib/features";
 
 const DOC_LABELS: Record<DocumentType, { title: string; hint: string }> = {
   FSSAI: { title: "FSSAI food licence", hint: "Registration or licence certificate" },
@@ -27,7 +28,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 const STATUS_COPY: Record<string, string> = {
   draft: "Not submitted yet. Add your documents and UPI below, then submit in step 4. Customers can't see your shop yet.",
-  pending: "Your shop is under review. We'll notify you when an admin approves it. You can already add products and stock.",
+  pending: "Your shop is under review and hidden from customers. You can already add products and stock.",
   active: "Your shop is approved and live for customers.",
   rejected: "Your application needs changes. Fix what is listed and submit again.",
   suspended: "Your shop is suspended. Contact the platform for help.",
@@ -112,6 +113,7 @@ function StatusCard({ setup }: { setup: ShopSetup }) {
 /** Step 4, the LAST step: submit only after documents and UPI have been dealt with. */
 function SubmitCard({ setup, busy, run }: { setup: ShopSetup; busy: string | null; run: Run }) {
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const { uploads } = useFeatures();
   const shop = setup.shop;
   const status = shop?.status;
   const canAct = Boolean(shop) && (status === "draft" || status === "rejected");
@@ -119,13 +121,13 @@ function SubmitCard({ setup, busy, run }: { setup: ShopSetup; busy: string | nul
   const upiReady = Boolean(setup.paymentSettings && (setup.paymentSettings.upiId || setup.paymentSettings.hasQr));
   const checklist = [
     { done: Boolean(shop), label: "Shop details created" },
-    { done: uploaded.length > 0, label: uploaded.length ? `${uploaded.length} document(s) uploaded` : setup.documentsRequired ? "Upload FSSAI and PAN" : "Documents uploaded (optional in the demo)" },
+    uploads ? { done: uploaded.length > 0, label: uploaded.length ? `${uploaded.length} document(s) uploaded` : setup.documentsRequired ? "Upload FSSAI and PAN" : "Documents uploaded (optional in the demo)" } : { done: true, label: "Documents (not needed in this preview)" },
     { done: upiReady, label: upiReady ? "UPI set up" : "UPI set up (optional; customers pay cash without it)" },
   ];
 
   function submit() {
     // In the demo documents are optional, but submitting without any deserves a second look.
-    if (!uploaded.length && !confirmEmpty) {
+    if (uploads && !uploaded.length && !confirmEmpty) {
       setConfirmEmpty(true);
       return;
     }
@@ -170,6 +172,7 @@ function SubmitCard({ setup, busy, run }: { setup: ShopSetup; busy: string | nul
 }
 
 function DocumentsCard({ setup, busy, run }: { setup: ShopSetup; busy: string | null; run: Run }) {
+  const { uploads } = useFeatures();
   const locked = !setup.shop;
   const suspended = setup.shop?.status === "suspended";
   return (
@@ -178,11 +181,22 @@ function DocumentsCard({ setup, busy, run }: { setup: ShopSetup; busy: string | 
         n={2}
         icon={<FileText className="h-4 w-4 text-primary" />}
         title="Documents"
-        subtitle={setup.documentsRequired
+        subtitle={!uploads
+          ? "Document upload isn't available in this preview. Shops are reviewed without documents; FSSAI and PAN will be required at launch."
+          : setup.documentsRequired
           ? "FSSAI and PAN are required and must be verified before you can sell. PDF, JPG, PNG or WEBP, up to 5 MB."
           : "Optional for now (demo). FSSAI and PAN will be required before going live. PDF, JPG, PNG or WEBP, up to 5 MB."}
         locked={locked}
       />
+      {setup.shop?.status === "active" ? (
+        <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+          Your shop is live. Uploading a new or replacement document takes it offline until an admin verifies the document.
+        </p>
+      ) : null}
+      {setup.shop?.status === "pending" && setup.shop.rejectionReason ? (
+        <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{setup.shop.rejectionReason}. It goes back online automatically once verified.</p>
+      ) : null}
+      {uploads ? (
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {DOC_ORDER.map((type) => {
           const doc = setup.documents.find((d) => d.type === type);
@@ -205,13 +219,17 @@ function DocumentsCard({ setup, busy, run }: { setup: ShopSetup; busy: string | 
                   label={doc?.hasFile ? "Replace" : "Upload"}
                   accept="application/pdf,image/png,image/jpeg,image/webp"
                   disabled={locked || suspended || busy === `doc-${type}`}
-                  onFile={(file) => void run(`doc-${type}`, () => shopSetupService.uploadDocument(type, file), `${DOC_LABELS[type].title} uploaded`)}
+                  onFile={(file) => {
+                    if (setup.shop?.status === "active" && !window.confirm("Your shop will be offline until an admin verifies this document. Continue?")) return;
+                    void run(`doc-${type}`, () => shopSetupService.uploadDocument(type, file), `${DOC_LABELS[type].title} uploaded`);
+                  }}
                 />
               </div>
             </div>
           );
         })}
       </div>
+      ) : null}
     </Card>
   );
 }
@@ -244,6 +262,7 @@ function PaymentSettingsCard({ setup, busy, run }: { setup: ShopSetup; busy: str
   const [upiId, setUpiId] = useState(setup.paymentSettings?.upiId ?? "");
   const [displayName, setDisplayName] = useState(setup.paymentSettings?.displayName ?? "");
   const [qrVersion, setQrVersion] = useState(0);
+  const { uploads } = useFeatures();
   const locked = !setup.shop;
 
   return (
@@ -273,6 +292,9 @@ function PaymentSettingsCard({ setup, busy, run }: { setup: ShopSetup; busy: str
           </div>
           <Button type="submit" disabled={locked || busy === "upi" || upiId.trim().length < 5}>{busy === "upi" ? "Saving..." : "Save UPI details"}</Button>
         </form>
+        {!uploads ? (
+          <p className="text-xs text-muted-foreground">QR code upload isn&apos;t available in this preview. Customers pay using your UPI ID.</p>
+        ) : (
         <div className="space-y-3">
           <p className="text-sm font-medium">UPI QR code</p>
           {setup.shop && setup.paymentSettings?.hasQr ? (
@@ -292,6 +314,7 @@ function PaymentSettingsCard({ setup, busy, run }: { setup: ShopSetup; busy: str
             ) : null}
           </div>
         </div>
+        )}
       </div>
     </Card>
   );

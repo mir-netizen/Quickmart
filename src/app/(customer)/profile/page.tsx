@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { User, ShoppingBag, MapPin, Settings, LogOut, ArrowRight, ShieldCheck } from "lucide-react";
+import { ShoppingBag, MapPin, LogOut, ArrowRight, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { ProfileNav } from "@/components/shared/address-card";
@@ -120,7 +120,7 @@ export default function CustomerProfilePage() {
             </div>
 
             {userOrders.length === 0 ? (
-              <p className="mt-4 text-sm text-muted-foreground">You haven't placed any orders yet.</p>
+              <p className="mt-4 text-sm text-muted-foreground">You haven&apos;t placed any orders yet.</p>
             ) : (
               <div className="mt-4 divide-y">
                 {userOrders.slice(0, 3).map((order) => {

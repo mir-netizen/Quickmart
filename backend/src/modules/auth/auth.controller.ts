@@ -8,7 +8,7 @@ function sessionMeta(req: Request): SessionMeta {
 export class AuthController {
   async register(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await authService.register(req.body);
+      const result = await authService.register(req.body, sessionMeta(req));
       res.status(201).json({ success: true, data: result });
     } catch (error) { next(error); }
   }

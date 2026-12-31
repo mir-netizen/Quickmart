@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFeatures } from "@/lib/features";
 
 const STRONG = (p: string) => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
 const PHONE = /^(\+?91)?[\s-]?[6-9]\d{4}[\s-]?\d{5}$/;
@@ -46,6 +47,7 @@ function Section({ icon, title, subtitle, children }: { icon: React.ReactNode; t
  * Used on the customer, merchant and admin settings pages.
  */
 export function AccountSecurity({ allowDelete }: { allowDelete: boolean }) {
+  const features = useFeatures();
   const { user } = useAuth();
   const router = useRouter();
 
@@ -126,6 +128,8 @@ export function AccountSecurity({ allowDelete }: { allowDelete: boolean }) {
         </form>
       </Section>
 
+      {/* Changing the number needs a code by SMS, which the feedback pilot does not have. */}
+      {features.otp ? (
       <Section icon={<Phone className="h-5 w-5" />} title="Mobile number" subtitle={`Current: ${user?.phone ?? ""}. You sign in with this number; a code is sent to the new one to confirm it.`}>
         {pendingPhone ? (
           <form
@@ -171,6 +175,7 @@ export function AccountSecurity({ allowDelete }: { allowDelete: boolean }) {
           </form>
         )}
       </Section>
+      ) : null}
 
       {allowDelete ? (
         <Card className="border-destructive/30 p-6">

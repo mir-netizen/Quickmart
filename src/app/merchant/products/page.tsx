@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Filter } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";
-import { productService } from "@/services/product.service";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -15,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatInr } from "@/lib/format";
-import type { ListingStatus } from "@/types";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 
 export default function MerchantProductsPage() {
   const { user } = useAuth();
@@ -141,12 +140,7 @@ export default function MerchantProductsPage() {
                     <TableRow key={listing.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={product.image}
-                            alt=""
-                            className="h-10 w-10 rounded-lg object-cover border"
-                          />
+                          <ImageWithFallback src={product.image} alt="" className="h-10 w-10 rounded-lg object-cover border" />
                           <div>
                             <p className="font-medium text-sm">{product.name}</p>
                             <p className="text-xs text-muted-foreground">{product.brand} · {product.unit}</p>

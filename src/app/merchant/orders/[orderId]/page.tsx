@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock, MapPin, UserCheck, XCircle, AlertCircle } from "lucide-react";
+import { ArrowLeft, MapPin, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";

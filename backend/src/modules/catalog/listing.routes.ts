@@ -7,7 +7,8 @@ import { addListingSchema, updateListingSchema } from './listing.validation.js';
 const router = Router();
 
 // Mounted at /api/v1/listings. Reads are public but viewer-aware (optionalAuth), writes need ownership.
-router.get('/', optionalAuth, (req, res, next) => listingController.listAll(req, res, next));
+// One page of products on sale (customers). There is deliberately no "all listings" endpoint.
+router.get('/browse', optionalAuth, (req, res, next) => listingController.browse(req, res, next));
 router.get('/product/:productId', optionalAuth, (req, res, next) => listingController.getByProductId(req, res, next));
 router.get('/shop/:shopId', optionalAuth, (req, res, next) => listingController.shopListings(req, res, next));
 router.get('/:id', optionalAuth, (req, res, next) => listingController.getListing(req, res, next));

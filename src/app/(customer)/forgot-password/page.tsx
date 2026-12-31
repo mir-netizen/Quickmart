@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { UserRole } from "@/types";
+import { useFeatures } from "@/lib/features";
 
 const PHONE = /^(\+?91)?[\s-]?[6-9]\d{4}[\s-]?\d{5}$/;
 const HOME: Record<UserRole, string> = { admin: "/admin", merchant: "/merchant", customer: "/" };
@@ -19,6 +20,7 @@ const HOME: Record<UserRole, string> = { admin: "/admin", merchant: "/merchant",
 /** Works for every account type: customers, shop owners and admins. */
 export default function ForgotPasswordPage() {
   const router = useRouter();
+  const features = useFeatures();
   const [step, setStep] = useState<"phone" | "reset">("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -65,6 +67,20 @@ export default function ForgotPasswordPage() {
   }
 
   const err = (k: string) => (errors[k] ? <p className="text-xs text-destructive">{errors[k]}</p> : null);
+
+
+  if (!features.otp) {
+    return (
+      <div className="page-wrap max-w-lg py-12">
+        <Logo />
+        <h1 className="mt-8 font-display text-3xl font-semibold">Reset your password</h1>
+        <p className="mt-3 text-muted-foreground">
+          Password reset needs a code sent by SMS, which isn&apos;t available in this preview. Please contact the OneClick team to reset it.
+        </p>
+        <p className="mt-6 text-sm"><Link className="text-primary" href="/login">Back to sign in</Link></p>
+      </div>
+    );
+  }
 
   return (
     <div className="page-wrap max-w-md py-12">

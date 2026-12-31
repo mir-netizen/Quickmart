@@ -6,7 +6,7 @@ import { paymentService } from "@/services/payment.service";
 import { ShopPaymentPanel } from "@/components/shared/payment-panel";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
-import { ArrowLeft, Clock, CreditCard, MapPin, Store, UserCheck, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CreditCard, MapPin, Store, UserCheck } from "lucide-react";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -38,7 +38,6 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ ord
   const customer = store.users.find((u) => u.id === order.customerId);
   const shop = store.shops.find((s) => s.id === order.shopId);
   const address = store.addresses.find((a) => a.id === order.addressId);
-  const payment = store.payments.find((p) => p.orderId === order.id);
 
   return (
     <div className="space-y-6">

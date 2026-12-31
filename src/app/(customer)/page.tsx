@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { CategoryCard } from "@/components/customer/category-card";
-import { ProductCard } from "@/components/customer/product-card";
+import { ProductGrid } from "@/components/customer/product-grid";
+import { EmptyState } from "@/components/shared/empty-state";
 import { ShopCard } from "@/components/customer/shop-card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -13,17 +13,8 @@ export default function CustomerHomePage() {
   const { user } = useAuth();
   const address = store.addresses.find((item) => item.id === store.selectedAddressId);
   const shops = store.shops.filter((shop) => shop.status === "active");
-  const popularIds = ["prod-001", "prod-005", "prod-008", "prod-011", "prod-017", "prod-021", "prod-033", "prod-040"];
-
-  if (!store.shops.length) {
-    return (
-      <div className="page-wrap grid gap-4 py-8 md:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-64" />
-        ))}
-      </div>
-    );
-  }
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
     <div>
@@ -32,7 +23,7 @@ export default function CustomerHomePage() {
           <div>
             <p className="text-sm font-medium text-primary">Groceries from shops around you</p>
             <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight md:text-5xl">
-              {user ? `Good evening, ${user.name.split(" ")[0]}` : "Everything you need, in minutes."}
+              {user ? `${greeting}, ${user.name.split(" ")[0]}` : "Everything you need, from shops near you."}
             </h1>
             <p className="mt-3 max-w-md text-muted-foreground">
               {address
@@ -79,24 +70,23 @@ export default function CustomerHomePage() {
               See all
             </Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shops.slice(0, 6).map((shop) => (
-              <ShopCard key={shop.id} shop={shop} />
-            ))}
-          </div>
+          {shops.length === 0 ? (
+            <EmptyState title="No shops yet" description="Shops will appear here as soon as they join OneClick." />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {shops.slice(0, 6).map((shop) => (
+                <ShopCard key={shop.id} shop={shop} />
+              ))}
+            </div>
+          )}
         </section>
 
-        <section>
-          <h2 className="mb-4 font-display text-2xl font-semibold">Popular at Fresh Mart</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {popularIds.map((id) => {
-              const product = store.catalog.find((item) => item.id === id);
-              const listing = store.listings.find((item) => item.shopId === "shop-01" && item.productId === id);
-              if (!product || !listing) return null;
-              return <ProductCard key={id} product={product} listing={listing} />;
-            })}
-          </div>
-        </section>
+        {shops.length ? (
+          <section>
+            <h2 className="mb-4 font-display text-2xl font-semibold">Fresh in shops near you</h2>
+            <ProductGrid filters={{}} limitTo={8} showShop empty={{ title: "No products yet", description: "Products appear here as shops add them." }} />
+          </section>
+        ) : null}
       </div>
     </div>
   );

@@ -1,40 +1,50 @@
 "use client";
 
-import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import { discountPercent, formatInr } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/error-state";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 import { isCartConflict, useCart } from "@/hooks/use-cart";
-import { useStoreSnapshot } from "@/hooks/use-async";
-import Link from "next/link";
+import { useAsync } from "@/hooks/use-async";
+import { productService } from "@/services/product.service";
 
 export default function CustomerProductDetailPage() {
   const { productId } = useParams<{ productId: string }>();
   const shopId = useSearchParams().get("shop") ?? undefined;
-  const store = useStoreSnapshot();
   const cart = useCart();
-  const product = store.catalog.find((item) => item.id === productId);
-  const listing = store.listings.find((item) => item.productId === productId && (shopId ? item.shopId === shopId : true) && store.shops.find((s) => s.id === item.shopId)?.status === "active");
-  const shop = listing ? store.shops.find((item) => item.id === listing.shopId) : undefined;
+  // Only this product is loaded, never the whole catalogue.
+  const { data, loading, error } = useAsync(() => productService.getProductAvailability(productId, shopId), [productId, shopId]);
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<{ current?: string; next?: string } | null>(null);
 
-  if (!product || !listing || !shop) {
-    return <div className="page-wrap py-10"><ErrorState message="We couldn't load this product." /></div>;
+  if (loading && !data) {
+    return (
+      <div className="page-wrap grid gap-8 py-8 md:grid-cols-2" aria-busy="true">
+        <Skeleton className="aspect-square w-full rounded-3xl" />
+        <div className="space-y-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-6 w-1/3" /><Skeleton className="h-24 w-full" /></div>
+      </div>
+    );
+  }
+  if (error || !data) {
+    return <div className="page-wrap py-10"><ErrorState message="This product isn't available right now." /></div>;
   }
 
-  const activeListing = listing;
-  const off = discountPercent(product.mrp, activeListing.price);
+  const { product, listing, shop } = data;
+  const off = discountPercent(product.mrp, listing.price);
+  const available = Math.max(0, listing.stock - listing.reserved);
 
   async function add() {
     setBusy(true);
     try {
-      await cart.add(activeListing.id, qty);
-    } catch (error) {
-      if (isCartConflict(error)) setConflict({ current: error.currentShop, next: error.nextShop });
+      await cart.add(listing.id, qty);
+    } catch (err) {
+      if (isCartConflict(err)) setConflict({ current: err.currentShop, next: err.nextShop });
     } finally {
       setBusy(false);
     }
@@ -42,8 +52,7 @@ export default function CustomerProductDetailPage() {
 
   return (
     <div className="page-wrap grid gap-8 py-8 md:grid-cols-2">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={product.image} alt={product.name} className="aspect-square w-full rounded-3xl object-cover shadow-card" />
+      <ImageWithFallback src={product.image} alt={product.name} className="aspect-square w-full rounded-3xl object-cover shadow-card" />
       <div>
         <p className="text-sm text-muted-foreground">{product.brand}</p>
         <h1 className="mt-1 font-display text-4xl font-semibold">{product.name}</h1>
@@ -56,15 +65,15 @@ export default function CustomerProductDetailPage() {
             </p>
           ) : null}
         </div>
-        <p className="mt-4 text-sm leading-6 text-muted-foreground">{product.description}</p>
-        <p className="mt-4 text-sm">{listing.stock - listing.reserved > 0 ? "✓ Available" : "Currently unavailable"}</p>
+        {product.description ? <p className="mt-4 text-sm leading-6 text-muted-foreground">{product.description}</p> : null}
+        <p className="mt-4 text-sm">{available > 0 ? "✓ In stock" : "Currently out of stock"}</p>
         <div className="mt-6 flex items-center gap-3">
-          <div className="flex items-center rounded-full border">
-            <button className="px-3 py-2" type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease">-</button>
-            <span className="w-8 text-center">{qty}</span>
-            <button className="px-3 py-2" type="button" onClick={() => setQty((q) => q + 1)} aria-label="Increase">+</button>
+          <div className="flex items-center rounded-full border" role="group" aria-label="Quantity">
+            <button className="px-3 py-2" type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease quantity">-</button>
+            <span className="w-8 text-center" aria-live="polite">{qty}</span>
+            <button className="px-3 py-2" type="button" onClick={() => setQty((q) => Math.min(Math.max(available, 1), q + 1))} aria-label="Increase quantity">+</button>
           </div>
-          <Button size="lg" disabled={busy} onClick={() => void add()}>{busy ? "Adding..." : "Add to cart"}</Button>
+          <Button size="lg" disabled={busy || available === 0} onClick={() => void add()}>{busy ? "Adding..." : available === 0 ? "Out of stock" : "Add to cart"}</Button>
         </div>
       </div>
       <ConfirmationDialog

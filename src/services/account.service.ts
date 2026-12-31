@@ -1,6 +1,6 @@
 import { api, getRefreshToken } from "@/lib/api-client";
 import { mockStore } from "@/services/mock/store";
-import type { User } from "@/types";
+import type { AccountRequest, User } from "@/types";
 
 function storeUser(user: User) {
   mockStore.update((s) => {
@@ -31,6 +31,17 @@ export const accountService = {
     storeUser(user);
     return user;
   },
+  /** Shop owners: ask the platform to close the account (they can't delete it themselves). */
+  requestClosure(message: string) {
+    return api.post<AccountRequest>("/account/closure-request", { message });
+  },
+  myRequests() {
+    return api.get<AccountRequest[]>("/account/requests");
+  },
+  withdrawRequest(id: string) {
+    return api.post<AccountRequest[]>(`/account/requests/${id}/withdraw`);
+  },
+
   deleteAccount(password: string) {
     return api.request<{ deleted: true }>("DELETE", "/account", { password, confirm: "DELETE" });
   },

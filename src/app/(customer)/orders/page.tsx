@@ -17,8 +17,9 @@ export default function CustomerOrdersPage() {
   }, []);
   const orders = useStoreSnapshot().orders.filter((order) => order.customerId === user?.id);
 
+  const shops = useStoreSnapshot().shops;
   if (!user) {
-    return <div className="page-wrap py-10"><EmptyState title="Sign in to view orders" description="Your order history lives on this device via the mock store." action={{ label: "Login", href: "/login" }} /></div>;
+    return <div className="page-wrap py-10"><EmptyState title="Sign in to view orders" description="Sign in to see your orders." action={{ label: "Login", href: "/login" }} /></div>;
   }
   if (!orders.length) {
     return <div className="page-wrap py-10"><EmptyState title="No orders yet" description="Your orders will appear here once you place an order." action={{ label: "Start shopping", href: "/" }} /></div>;
@@ -29,7 +30,7 @@ export default function CustomerOrdersPage() {
       <h1 className="font-display text-3xl font-semibold">Orders</h1>
       <ul className="mt-6 space-y-3">
         {orders.map((order) => {
-          const shop = useStoreSnapshot().shops.find((item) => item.id === order.shopId);
+          const shop = order.shop ?? shops.find((item) => item.id === order.shopId);
           return (
             <li key={order.id}>
               <Link href={`/orders/${order.id}`} className="flex items-center justify-between rounded-2xl border bg-card p-4 shadow-card">

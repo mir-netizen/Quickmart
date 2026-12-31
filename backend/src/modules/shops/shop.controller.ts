@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../../config/database.js';
 import { AppError } from '../../shared/errors/index.js';
 import { shopDocumentsRequired } from '../../config/env.js';
+import { REVERIFY_REASON } from './shop-setup.service.js';
 import { toFrontendShopStatus } from '../../shared/constants/index.js';
 import { assertShopAccess, getActiveShopId, shopVisibilityScope, isAdmin } from '../../auth/policies.js';
 import type { UpdateShopInput } from './shop.validation.js';
@@ -44,7 +45,8 @@ function formatShop(shop: Record<string, unknown>) {
       id: d.id, name: d.name, type: d.documentType, status: d.reviewStatus,
       notes: d.reviewNotes || '', hasFile: Boolean(d.storageKey), uploadedAt: d.uploadedAt instanceof Date ? d.uploadedAt.toISOString() : String(d.uploadedAt),
     })),
-    rejectionReason: ['REJECTED', 'SUSPENDED'].includes(s.approvalStatus) ? s.rejectionReason || '' : '',
+    // Shown for rejected/suspended shops, and for a live shop that is offline while a replaced document is re-checked.
+    rejectionReason: ['REJECTED', 'SUSPENDED'].includes(s.approvalStatus) || s.rejectionReason === REVERIFY_REASON ? s.rejectionReason || '' : '',
     documentsRequired: shopDocumentsRequired,
     acceptsUpi: Boolean(s.paymentSettings?.active && (s.paymentSettings.upiId || s.paymentSettings.qrImageKey)),
     isOpen: s.approvalStatus === 'APPROVED' && s.operationalStatus === 'OPEN',

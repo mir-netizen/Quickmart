@@ -1,6 +1,6 @@
 import { AUTH_KEY } from "@/lib/constants";
 
-const API_BASE =
+export const API_BASE =
   typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL
     ? process.env.NEXT_PUBLIC_API_URL
     : "http://localhost:8000/api/v1";
@@ -99,7 +99,7 @@ export function fieldErrors(error: unknown): Record<string, string> {
 /* ── Refresh helper ──────────────────────────────────────────── */
 let refreshPromise: Promise<boolean> | null = null;
 
-async function refreshAccessToken(): Promise<boolean> {
+export async function refreshAccessToken(): Promise<boolean> {
   const rt = getRefreshToken();
   if (!rt) return false;
   if (refreshPromise) return refreshPromise;

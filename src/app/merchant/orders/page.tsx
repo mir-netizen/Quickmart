@@ -12,7 +12,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTime, formatInr } from "@/lib/format";
-import type { OrderStatus } from "@/types";
 
 export default function MerchantOrdersPage() {
   const { user } = useAuth();
@@ -94,7 +93,7 @@ export default function MerchantOrdersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Order ID</TableHead>
+                  <TableHead>Order</TableHead>
                   <TableHead>Customer</TableHead>
                   <TableHead>Items</TableHead>
                   <TableHead>Total Amount</TableHead>
@@ -122,10 +121,13 @@ export default function MerchantOrdersPage() {
                       </TableCell>
                       <TableCell className="font-semibold">{formatInr(order.total)}</TableCell>
                       <TableCell>
-                        <span className="text-xs uppercase font-medium">{order.paymentMethod}</span>
-                        <span className="block text-[11px] text-muted-foreground capitalize">
-                          {order.paymentStatus}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="text-xs font-medium uppercase">{order.paymentMethod === "cod" ? "Cash" : order.paymentMethod}</span>
+                          <StatusBadge status={order.paymentStatus} />
+                          {order.paymentStatus === "submitted" ? (
+                            <span className="text-[11px] font-medium text-amber-700">Check payment</span>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <StatusBadge status={order.status} />

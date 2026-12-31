@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
 import { AppError } from '../../shared/errors/index.js';
 import { paiseToRupees, rupeesToPaise } from '../../shared/constants/index.js';
@@ -36,14 +37,46 @@ function listingVisibility(viewer?: Principal) {
 }
 
 export class ListingController {
-  /** All visible listings */
-  async listAll(req: Request, res: Response, next: NextFunction) {
+  /**
+   * Customer browsing, one page at a time: products on sale in approved shops, optionally filtered by shop,
+   * category and search text. Disabled listings and archived products are never included.
+   */
+  async browse(req: Request, res: Response, next: NextFunction) {
     try {
-      const listings = await prisma.shopListing.findMany({
-        where: listingVisibility(req.user),
-        include: { inventory: true },
+      const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : undefined);
+      const shopId = str(req.query.shopId);
+      const categoryId = str(req.query.categoryId);
+      const query = str(req.query.query);
+      const limit = Math.min(Math.max(Number(req.query.limit) || 24, 1), 60);
+      const page = Math.max(Number(req.query.page) || 1, 1);
+
+      const where: Prisma.ShopListingWhereInput = {
+        status: { not: 'disabled' },
+        shop: { approvalStatus: 'APPROVED', ...(shopId ? { id: shopId } : {}) },
+        product: {
+          active: true,
+          ...(categoryId ? { categoryId } : {}),
+          ...(query ? { OR: [{ name: { contains: query, mode: 'insensitive' } }, { brand: { contains: query, mode: 'insensitive' } }] } : {}),
+        },
+      };
+      const [total, rows] = await Promise.all([
+        prisma.shopListing.count({ where }),
+        prisma.shopListing.findMany({
+          where,
+          include: { product: true, inventory: true, shop: { select: { id: true, name: true } } },
+          // In-stock first, then alphabetical inside a shop / newest across shops.
+          orderBy: shopId ? [{ status: 'asc' }, { product: { name: 'asc' } }] : [{ status: 'asc' }, { updatedAt: 'desc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+      ]);
+      res.json({
+        success: true,
+        data: {
+          items: rows.map((l) => ({ listing: formatListing(l, req.user), product: toFrontendProduct(l.product), shop: l.shop })),
+          total, page, limit, hasMore: page * limit < total,
+        },
       });
-      res.json({ success: true, data: listings.map((l) => formatListing(l, req.user)) });
     } catch (error) { next(error); }
   }
 

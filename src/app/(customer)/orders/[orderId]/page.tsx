@@ -9,6 +9,7 @@ import { syncOrders } from "@/services/sync";
 import { orderService } from "@/services/order.service";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { CustomerPaymentPanel } from "@/components/shared/payment-panel";
+import { OrderReview } from "@/components/shared/reviews";
 import { OrderStatusTimeline } from "@/components/shared/order-status-timeline";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { PriceBreakdown } from "@/components/shared/price-breakdown";
@@ -94,10 +95,7 @@ export default function CustomerOrderDetailPage({ params }: { params: Promise<{ 
             <span className="font-medium uppercase">{order.paymentMethod}</span> ({order.paymentStatus})
           </p>
         </div>
-        <div className="rounded-2xl bg-brand-muted px-4 py-2 text-right">
-          <p className="text-xs uppercase tracking-wide text-primary">Estimated Delivery</p>
-          <p className="font-display text-xl font-semibold text-primary">{order.etaMinutes} minutes</p>
-        </div>
+
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
@@ -176,6 +174,8 @@ export default function CustomerOrderDetailPage({ params }: { params: Promise<{ 
               </p>
             </Card>
           )}
+
+          {order.status === "delivered" ? <OrderReview orderId={order.id} /> : null}
 
           <CustomerPaymentPanel orderId={order.id} />
 

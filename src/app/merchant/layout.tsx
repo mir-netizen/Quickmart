@@ -8,7 +8,6 @@ import { OpsShell, type NavItem } from "@/components/ops/ops-shell";
 import { PortalGuard } from "@/components/shared/portal-guard";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";
-import { syncOrders } from "@/services/sync";
 
 const merchantNavItems: NavItem[] = [
   { href: "/merchant", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -66,15 +65,6 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
   const pathname = usePathname();
   const isPublic = PUBLIC_PATHS.includes(pathname);
 
-  useEffect(() => {
-    if (!isPublic) {
-      void syncOrders();
-      const interval = setInterval(() => {
-        void syncOrders();
-      }, 4000);
-      return () => clearInterval(interval);
-    }
-  }, [isPublic]);
 
   if (isPublic) {
     return <div className="theme-merchant min-h-screen bg-background text-foreground">{children}</div>;

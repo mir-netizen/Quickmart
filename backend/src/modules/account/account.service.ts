@@ -8,6 +8,7 @@ import { issueOtp, consumeOtp } from '../../auth/otp.js';
 import { disconnectUser } from '../../infrastructure/websocket/index.js';
 import { toFrontendUser, USER_INCLUDE } from '../../shared/formatters/user.js';
 import type { Principal } from '../../auth/principal.js';
+import { notifyAdmins, pushNotification } from '../notifications/notification.service.js';
 
 export const PASSWORD_HASH_OPTIONS = { type: argon2.argon2id, memoryCost: 65536, timeCost: 3, parallelism: 1 } as const;
 
@@ -107,26 +108,75 @@ export class AccountService {
     const open = await prisma.order.count({ where: { customerId: principal.id, status: { in: OPEN_ORDER_STATUSES } } });
     if (open) throw new AppError('RESOURCE_CONFLICT', `You have ${open} order(s) still in progress. Wait for them to finish or cancel them first.`);
 
-    const tag = `deleted-${principal.id.slice(0, 8)}`;
     await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: principal.id },
-        data: {
-          name: 'Deleted user', avatarInitials: 'DU', email: null,
-          phone: tag, // frees the real number for future sign-ups (phone is unique)
-          passwordHash: null, phoneVerified: false, emailVerified: false,
-          status: 'suspended', deletedAt: new Date(),
-        },
-      });
-      await tx.address.deleteMany({ where: { userId: principal.id } });
-      const cart = await tx.cart.findUnique({ where: { customerId: principal.id } });
-      if (cart) await tx.cart.delete({ where: { id: cart.id } });
-      await tx.session.updateMany({ where: { userId: principal.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await anonymizeUser(tx, principal.id, 'Deleted user');
       await this.audit(tx, principal.id, 'ACCOUNT_DELETED');
     });
     disconnectUser(principal.id);
     return { deleted: true };
   }
+
+  // ─── Shop owners: closing the account goes through the platform ─────────────
+
+  /** A shop owner asks the platform to close their account. One open request at a time. */
+  async requestClosure(principal: Principal, message: string) {
+    if (!principal.roles.includes('MERCHANT')) throw new AppError('FORBIDDEN', 'Only shop owners send closure requests; customers can delete their account directly');
+    const open = await prisma.accountRequest.findFirst({ where: { userId: principal.id, type: 'CLOSE_ACCOUNT', status: 'OPEN' } });
+    if (open) throw new AppError('RESOURCE_CONFLICT', 'You already have a closure request waiting for the platform');
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: principal.id }, select: { name: true } });
+
+    const { request, notes } = await prisma.$transaction(async (tx) => {
+      const request = await tx.accountRequest.create({ data: { userId: principal.id, type: 'CLOSE_ACCOUNT', message } });
+      await this.audit(tx, principal.id, 'ACCOUNT_CLOSURE_REQUESTED');
+      const notes = await notifyAdmins(tx, {
+        type: 'ACCOUNT_CLOSURE_REQUESTED', title: 'Account closure request',
+        message: `${user.name} asked to close their shop account: ${message.slice(0, 200)}`,
+        relatedEntity: 'shop', relatedEntityId: principal.shopId ?? undefined,
+      });
+      return { request, notes };
+    });
+    notes.forEach(pushNotification);
+    return formatRequest(request);
+  }
+
+  async myRequests(principal: Principal) {
+    const rows = await prisma.accountRequest.findMany({ where: { userId: principal.id }, orderBy: { createdAt: 'desc' }, take: 20 });
+    return rows.map(formatRequest);
+  }
+
+  async withdrawRequest(principal: Principal, requestId: string) {
+    const moved = await prisma.accountRequest.updateMany({ where: { id: requestId, userId: principal.id, status: 'OPEN' }, data: { status: 'WITHDRAWN', resolvedAt: new Date() } });
+    if (moved.count !== 1) throw new AppError('RESOURCE_NOT_FOUND', 'No open request to withdraw');
+    return this.myRequests(principal);
+  }
 }
 
+function formatRequest(r: { id: string; type: string; message: string; status: string; resolutionNote: string | null; createdAt: Date; resolvedAt: Date | null }) {
+  return {
+    id: r.id, type: r.type, message: r.message, status: r.status.toLowerCase(), resolutionNote: r.resolutionNote || '',
+    createdAt: r.createdAt.toISOString(), resolvedAt: r.resolvedAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Erase a user's personal data in place (the row stays so orders, shops and audit history remain consistent):
+ * name, email, phone, password, addresses, cart and sessions.
+ */
+export async function anonymizeUser(tx: Prisma.TransactionClient, userId: string, label: string) {
+  await tx.user.update({
+    where: { id: userId },
+    data: {
+      name: label, avatarInitials: label.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase(), email: null,
+      phone: `deleted-${userId.slice(0, 8)}`, // frees the real number for future sign-ups (phone is unique)
+      passwordHash: null, phoneVerified: false, emailVerified: false,
+      status: 'suspended', deletedAt: new Date(),
+    },
+  });
+  await tx.address.deleteMany({ where: { userId } });
+  const cart = await tx.cart.findUnique({ where: { customerId: userId } });
+  if (cart) await tx.cart.delete({ where: { id: cart.id } });
+  await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+}
+
+export { formatRequest };
 export const accountService = new AccountService();

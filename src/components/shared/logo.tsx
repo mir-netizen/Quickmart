@@ -10,7 +10,7 @@ export function Logo({ href = "/", compact = false, className }: { href?: string
       </span>
       {compact ? null : (
         <span>
-          Quick<span className="text-primary">Mart</span>
+          One<span className="text-primary">Click</span>
         </span>
       )}
     </Link>

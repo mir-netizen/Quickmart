@@ -1,18 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Layers, Tag } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { categoryService } from "@/services/category.service";
 import { PageHeader } from "@/components/ops/ops-shell";
-import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 
 export default function AdminCategoriesPage() {
   const store = useStoreSnapshot();
@@ -62,19 +62,18 @@ export default function AdminCategoriesPage() {
               <TableHead>Category</TableHead>
               <TableHead>Slug Identifier</TableHead>
               <TableHead>Description</TableHead>
-              <TableHead className="text-right">Catalog Products</TableHead>
+              <TableHead className="text-right">Products</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {store.categories.map((category) => {
-              const productCount = store.catalog.filter((p) => p.categoryId === category.id).length;
+              const productCount = category.productCount ?? 0;
 
               return (
                 <TableRow key={category.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={category.image} alt="" className="h-10 w-10 rounded-xl object-cover border" />
+                      <ImageWithFallback src={category.image} alt="" className="h-10 w-10 rounded-xl object-cover border" />
                       <p className="font-semibold text-sm">{category.name}</p>
                     </div>
                   </TableCell>

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api-client";
+import { useFeatures } from "@/lib/features";
 
 const passwordSchema = z.object({
   identifier: z.string().trim().min(3, "Enter your phone number or email"),
@@ -25,6 +26,7 @@ type Mode = "password" | "otp-phone" | "otp-code";
 
 export default function CustomerLoginPage() {
   const { login, requestOtp, verifyOtp } = useAuth();
+  const features = useFeatures();
   const [mode, setMode] = useState<Mode>("password");
   const [otpPhone, setOtpPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -75,10 +77,14 @@ export default function CustomerLoginPage() {
             <Button className="w-full" type="submit" disabled={passwordForm.formState.isSubmitting}>
               {passwordForm.formState.isSubmitting ? "Signing in..." : "Sign in"}
             </Button>
-            <p className="text-right text-sm"><Link className="text-primary" href="/forgot-password">Forgot password?</Link></p>
-            <Button className="w-full" type="button" variant="outline" onClick={() => { setError(null); setMode("otp-phone"); }}>
-              Sign in with a one-time code instead
-            </Button>
+            {features.otp ? (
+              <>
+                <p className="text-right text-sm"><Link className="text-primary" href="/forgot-password">Forgot password?</Link></p>
+                <Button className="w-full" type="button" variant="outline" onClick={() => { setError(null); setMode("otp-phone"); }}>
+                  Sign in with a one-time code instead
+                </Button>
+              </>
+            ) : null}
           </form>
         )}
 

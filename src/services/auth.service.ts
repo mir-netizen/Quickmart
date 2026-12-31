@@ -38,9 +38,17 @@ export const authService = {
     return handleAuthResponse(data);
   },
 
-  /** Creates an unconfirmed account and sends a code to the phone. The user is NOT signed in yet. */
-  async register(input: { name: string; phone: string; email?: string; password: string; accountType?: "customer" | "merchant" }): Promise<{ phone: string }> {
-    return api.post<{ phone: string; verificationRequired: true }>("/auth/register", input, { skipAuth: true });
+  /**
+   * Creates an account. Normally it is unconfirmed and a code is sent to the phone (the user is NOT signed in yet).
+   * In the feedback pilot there is no phone verification: the backend signs the user in straight away.
+   */
+  async register(input: { name: string; phone: string; email?: string; password: string; accountType?: "customer" | "merchant" }): Promise<{ phone: string; user: User | null }> {
+    const data = await api.post<{ phone: string; verificationRequired: boolean } & Partial<AuthResponse>>("/auth/register", input, { skipAuth: true });
+    if (!data.verificationRequired && data.user && data.accessToken && data.refreshToken) {
+      const user = await handleAuthResponse({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken });
+      return { phone: data.phone, user };
+    }
+    return { phone: data.phone, user: null };
   },
 
   /** Sends a login/confirmation code. The response is identical whether or not the phone is registered. */

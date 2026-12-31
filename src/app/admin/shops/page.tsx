@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Clock, Plus, Search, Store } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { ShopStatus } from "@/types";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 
 export default function AdminShopsPage() {
   const store = useStoreSnapshot();
@@ -106,8 +106,7 @@ export default function AdminShopsPage() {
                     <TableRow key={shop.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={shop.image} alt="" className="h-10 w-10 rounded-xl object-cover border" />
+                          <ImageWithFallback kind="shop" src={shop.image} alt="" className="h-10 w-10 rounded-xl object-cover border" />
                           <div>
                             <p className="font-semibold text-sm">{shop.name}</p>
                             <p className="text-xs text-muted-foreground">{shop.phone}</p>

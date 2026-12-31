@@ -3,7 +3,7 @@ import { mockStore } from "@/services/mock/store";
 import type { Address, User } from "@/types";
 
 export const userService = {
-  async getAddresses(userId: string): Promise<Address[]> {
+  async getAddresses(): Promise<Address[]> {
     const addresses = await api.get<Address[]>("/addresses");
     mockStore.set({ addresses });
     return addresses;

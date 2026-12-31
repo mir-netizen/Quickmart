@@ -1,15 +1,17 @@
-// QuickMart Database Schema
-// Uses MySQL for local development, designed for PostgreSQL migration readiness.
+// OneClick Database Schema
+// PostgreSQL (Neon for development and the pilot; Amazon RDS PostgreSQL planned for production).
 // All monetary values stored in integer paise (₹1 = 100 paise).
 // All timestamps in UTC.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"] // "native" for laptops, rhel for Vercel's Linux functions
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled connection (app traffic)
+  directUrl = env("DIRECT_URL")   // direct connection (migrations)
 }
 
 // ─── USERS & AUTH ─────────────────────────────────────────────────────────────
@@ -41,6 +43,7 @@ model User {
   auditLogsAsActor  AuditLog[]    @relation("AuditActor")
   inventoryAdjustments InventoryAdjustment[] @relation("AdjustmentActor")
   couponRedemptions CouponRedemption[]
+  accountRequests   AccountRequest[]
 
   @@index([status])
   @@map("users")
@@ -674,6 +677,28 @@ model CouponRedemption {
 
   @@unique([couponId, userId])
   @@map("coupon_redemptions")
+}
+
+// ─── ACCOUNT REQUESTS ────────────────────────────────────────────────────────
+
+/// A message from a user to the platform asking for something only an admin can do (today: closing a shop owner's account).
+model AccountRequest {
+  id             String    @id @default(uuid()) @db.VarChar(36)
+  userId         String    @db.VarChar(36)
+  type           String    @db.VarChar(30) // CLOSE_ACCOUNT
+  message        String    @db.Text
+  status         String    @default("OPEN") @db.VarChar(20) // OPEN | COMPLETED | DECLINED | WITHDRAWN
+  resolutionNote String?   @db.VarChar(500)
+  resolvedBy     String?   @db.VarChar(36)
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("account_requests")
 }
 
 // ─── COUNTERS ────────────────────────────────────────────────────────────────

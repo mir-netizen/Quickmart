@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 
 export default function MerchantShopProfilePage() {
   const { user } = useAuth();
@@ -36,13 +37,11 @@ export default function MerchantShopProfilePage() {
 
       {/* Banner & Header */}
       <div className="relative h-56 overflow-hidden rounded-3xl border shadow-card md:h-72">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={shop.banner} alt={shop.name} className="h-full w-full object-cover" />
+        <ImageWithFallback kind="shop" src={shop.banner} alt={shop.name} className="h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
         <div className="absolute bottom-6 left-6 right-6 flex flex-wrap items-end justify-between gap-4 text-white">
           <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shop.image} alt="" className="h-20 w-20 rounded-2xl border-2 border-white object-cover shadow-lg" />
+            <ImageWithFallback kind="shop" src={shop.image} alt="" className="h-20 w-20 rounded-2xl border-2 border-white object-cover shadow-lg" />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-2xl font-bold md:text-3xl">{shop.name}</h1>
@@ -103,7 +102,6 @@ export default function MerchantShopProfilePage() {
               <div>
                 <p className="font-medium">Hyperlocal Delivery Radius</p>
                 <p className="text-muted-foreground">{shop.deliveryRadiusKm} km around shop location</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Average delivery ETA: {shop.etaMin}–{shop.etaMax} minutes</p>
               </div>
             </div>
 

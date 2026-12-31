@@ -161,16 +161,16 @@ export class OrderService {
 
   /** Sequential, gap-tolerant order numbers from an atomic SQL counter (its own tiny transaction). */
   private async allocateOrderNumber(): Promise<string> {
-    const rows = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`UPDATE counters SET value = LAST_INSERT_ID(value + 1) WHERE name = 'order'`;
-      return tx.$queryRaw<{ n: bigint }[]>`SELECT LAST_INSERT_ID() AS n`;
-    });
+    // One atomic statement: increments and returns the new value, so two checkouts never get the same number.
+    const rows = await prisma.$queryRaw<{ n: number | bigint }[]>`
+      UPDATE "counters" SET "value" = "value" + 1 WHERE "name" = 'order' RETURNING "value" AS n`;
+    if (!rows.length) throw new AppError('INTERNAL_SERVER_ERROR', 'Order number counter is missing');
     return `ORD-${rows[0].n.toString()}`;
   }
 
   private async createInTransaction(tx: Tx, userId: string, input: CreateOrderInput, ownShopIds: string[], orderNumber: string) {
     // 1. Serialise this customer's checkouts: a double-click or a retry waits here and then finds an empty cart.
-    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM carts WHERE customerId = ${userId} FOR UPDATE`;
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "carts" WHERE "customerId" = ${userId} FOR UPDATE`;
     if (!locked.length) throw new AppError('CART_EMPTY', 'Cart is empty');
 
     // Holding the lock, re-check the idempotency key: a concurrent identical request may have just committed.

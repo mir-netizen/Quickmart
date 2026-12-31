@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Clock, FileCheck, Store } from "lucide-react";
+import { ArrowLeft, FileCheck } from "lucide-react";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 
 export default function AdminPendingShopsPage() {
   const store = useStoreSnapshot();
@@ -59,8 +60,7 @@ export default function AdminPendingShopsPage() {
                   <TableRow key={shop.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={shop.image} alt="" className="h-11 w-11 rounded-xl object-cover border" />
+                        <ImageWithFallback kind="shop" src={shop.image} alt="" className="h-11 w-11 rounded-xl object-cover border" />
                         <div>
                           <p className="font-semibold text-sm">{shop.name}</p>
                           <p className="text-xs text-muted-foreground">{shop.address}, {shop.city}</p>

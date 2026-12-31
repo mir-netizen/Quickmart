@@ -35,28 +35,32 @@ export async function syncShops(includePending = false) {
   }
 }
 
-export async function syncCatalog() {
+/**
+ * A merchant's OWN shop products and stock (one shop, so small). Customers and admins never download the whole
+ * catalogue: their pages fetch one page at a time (productService.browse / getProducts).
+ */
+export async function syncShopInventory() {
+  const me = currentUser();
+  if (!me || me.role !== "merchant" || !me.shopId) {
+    mockStore.set({ catalog: [], listings: [] });
+    return;
+  }
   try {
-    const catalog = await api.get<CatalogProduct[]>("/catalog/products", { skipAuth: true });
-    mockStore.set({ catalog });
+    const rows = await api.get<{ listing: ShopListing; product: CatalogProduct }[]>(`/inventory?shopId=${encodeURIComponent(me.shopId)}`);
+    mockStore.set({ listings: rows.map((r) => r.listing), catalog: rows.map((r) => r.product) });
   } catch (e) {
-    console.warn("syncCatalog failed:", e);
+    console.warn("syncShopInventory failed:", e);
   }
 }
 
-export async function syncListings() {
-  try {
-    // Viewer-aware: owners get exact physical/reserved stock for their own shop only.
-    const listings = await api.get<ShopListing[]>("/listings");
-    mockStore.set({ listings });
-  } catch (e) {
-    console.warn("syncListings failed:", e);
-  }
+function currentUser(): User | undefined {
+  const session = getAuthSession();
+  return session ? mockStore.get().users.find((u) => u.id === session.userId) : undefined;
 }
 
-/** Fetch all non-authenticated data in parallel. */
+/** Small public data needed on almost every screen: categories and shops. */
 export async function syncPublicData() {
-  await Promise.all([syncCategories(), syncShops(), syncCatalog(), syncListings()]);
+  await Promise.all([syncCategories(), syncShops()]);
 }
 
 /* ── User-specific data (requires auth) ──────────────────────── */
@@ -142,7 +146,7 @@ export async function syncCurrentUser() {
 /** Fetch all user-scoped data in parallel. */
 export async function syncUserData() {
   await syncCurrentUser();
-  await Promise.all([syncCart(), syncAddresses(), syncOrders()]);
+  await Promise.all([syncCart(), syncAddresses(), syncOrders(), syncShopInventory()]);
 }
 
 /* ── Admin / Merchant data ───────────────────────────────────── */
@@ -150,7 +154,7 @@ export async function syncUserData() {
 export async function syncAdminUsers() {
   if (!hasTokens()) return;
   try {
-    const users = await api.get<User[]>("/admin/users");
+    const users = await api.get<User[]>("/admin/users?limit=100");
     mockStore.set({ users });
   } catch (e) {
     console.warn("syncAdminUsers failed:", e);

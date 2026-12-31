@@ -61,7 +61,7 @@ export default function MerchantRegisterPage() {
                 setError(null);
                 try {
                   const result = await signup({ ...values, email: values.email || undefined, accountType: "merchant" });
-                  setPendingPhone(result.phone);
+                  if (!result.signedIn) setPendingPhone(result.phone);
                 } catch (err) {
                   setError(err instanceof Error ? err.message : "Unable to register");
                 }

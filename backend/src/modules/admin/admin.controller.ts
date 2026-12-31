@@ -7,7 +7,7 @@ import { platformFeeRate } from '../../shared/pricing.js';
 import { dailySeries, istDayStart, liveTotalsSince } from '../../shared/metrics.js';
 import { pageParams } from '../orders/order.controller.js';
 import { createNotification, pushNotification } from '../notifications/notification.service.js';
-import { REQUIRED_DOCUMENTS } from '../shops/shop-setup.service.js';
+import { REQUIRED_DOCUMENTS, REVERIFY_REASON } from '../shops/shop-setup.service.js';
 import { shopDocumentsRequired } from '../../config/env.js';
 import { emitToUser, emitToAdmins } from '../../infrastructure/websocket/index.js';
 import { parsePagination, paginationMeta } from '../../shared/utils/index.js';
@@ -34,6 +34,11 @@ export class AdminController {
         }),
       ]);
       const shops = await prisma.shop.findMany({ where: { id: { in: topShopRows.map((r) => r.shopId) } }, select: { id: true, name: true, rating: true } });
+      const lowStock = await prisma.$queryRaw<{ listingId: string; productName: string; shopName: string; available: bigint }[]>`
+        SELECT l."id" AS "listingId", p."name" AS "productName", s."name" AS "shopName", (i."physicalStock" - i."reservedStock") AS "available"
+          FROM "shop_listings" l JOIN "inventory" i ON i."listingId" = l."id" JOIN "products" p ON p."id" = l."productId" JOIN "shops" s ON s."id" = l."shopId"
+         WHERE s."approvalStatus" = 'APPROVED' AND l."status" <> 'disabled' AND i."physicalStock" - i."reservedStock" <= l."lowStockThreshold"
+         ORDER BY "available" ASC LIMIT 6`;
       const gmvPaise = allLive._sum.totalPaise ?? 0;
       res.json({
         success: true,
@@ -53,6 +58,7 @@ export class AdminController {
             const shop = shops.find((x) => x.id === r.shopId);
             return { id: r.shopId, name: shop?.name ?? 'Shop', rating: shop?.rating ?? 0, orders: r._count._all, revenue: paiseToRupees(r._sum.totalPaise ?? 0) };
           }),
+          lowStock: lowStock.map((r) => ({ listingId: r.listingId, productName: r.productName, shopName: r.shopName, available: Number(r.available) })),
           topProducts: topProductRows.map((r) => ({
             productId: r.productId, name: r.productName, brand: r.brand || '',
             units: r._sum.quantity ?? 0, revenue: paiseToRupees(r._sum.lineTotalPaise ?? 0),
@@ -214,6 +220,7 @@ async function reviewDocument(req: Request, documentId: string, status: 'verifie
   if (!doc) throw new AppError('RESOURCE_NOT_FOUND', 'Document not found');
   if (!doc.storageKey) throw new AppError('VALIDATION_ERROR', 'There is no uploaded file to review; ask the merchant to upload it');
 
+  let restored = false;
   const notification = await prisma.$transaction(async (tx) => {
     // Guard on the exact upload being reviewed: if the merchant replaced it meanwhile, the review is refused.
     const changed = await tx.shopDocument.updateMany({
@@ -224,11 +231,29 @@ async function reviewDocument(req: Request, documentId: string, status: 'verifie
     await tx.auditLog.create({
       data: { actorId: req.user!.id, action: status === 'verified' ? 'SHOP_DOCUMENT_VERIFIED' : 'SHOP_DOCUMENT_REJECTED', targetType: 'shop', targetId: doc.shopId, ipAddress: req.ip?.slice(0, 45), metadata: { documentId, documentType: doc.documentType, reason: reason ?? null } },
     });
-    return status === 'rejected'
-      ? createNotification(tx, { recipientId: doc.shop.merchant.userId, type: 'SHOP_DOCUMENT_REJECTED', title: 'Document needs attention', message: `Your ${doc.name} was not accepted: ${reason}. Please upload a new one.`, relatedEntity: 'shop', relatedEntityId: doc.shopId })
-      : null;
+    if (status === 'rejected') {
+      return createNotification(tx, { recipientId: doc.shop.merchant.userId, type: 'SHOP_DOCUMENT_REJECTED', title: 'Document needs attention', message: `Your ${doc.name} was not accepted: ${reason}. Please upload a new one.`, relatedEntity: 'shop', relatedEntityId: doc.shopId });
+    }
+    // A live shop that went offline only to re-verify a replaced document comes back once nothing is left to check.
+    const shop = await tx.shop.findUniqueOrThrow({ where: { id: doc.shopId }, select: { approvalStatus: true, rejectionReason: true } });
+    if (shop.approvalStatus === 'PENDING' && shop.rejectionReason === REVERIFY_REASON) {
+      const outstanding = await tx.shopDocument.count({ where: { shopId: doc.shopId, storageKey: { not: null }, reviewStatus: { not: 'verified' } } });
+      if (outstanding === 0) {
+        await tx.shop.update({ where: { id: doc.shopId }, data: { approvalStatus: 'APPROVED', rejectionReason: null, approvedAt: new Date(), approvedBy: req.user!.id } });
+        await tx.auditLog.create({ data: { actorId: req.user!.id, action: 'SHOP_BACK_ONLINE_AFTER_REVERIFICATION', targetType: 'shop', targetId: doc.shopId } });
+        restored = true;
+        return createNotification(tx, { recipientId: doc.shop.merchant.userId, type: 'SHOP_APPROVED', title: 'Your shop is back online', message: `Your new ${doc.name} was verified. ${doc.shop.name} is visible to customers again.`, relatedEntity: 'shop', relatedEntityId: doc.shopId });
+      }
+    }
+    return null;
   });
   if (notification) pushNotification(notification);
+  if (restored) {
+    try {
+      emitToUser(doc.shop.merchant.userId, 'SHOP_STATUS_UPDATED', { shopId: doc.shopId, status: 'active' });
+      emitToAdmins('SHOP_STATUS_UPDATED', { shopId: doc.shopId, status: 'active' });
+    } catch { /* best-effort */ }
+  }
 }
 
 export const adminController = new AdminController();

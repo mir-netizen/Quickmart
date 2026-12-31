@@ -3,20 +3,37 @@ import { prisma } from '../../config/database.js';
 import { AppError } from '../../shared/errors/index.js';
 import { paiseToRupees, rupeesToPaise } from '../../shared/constants/index.js';
 import type { Prisma } from '@prisma/client';
-import { slugify } from '../../shared/utils/index.js';
+import { isAdmin } from '../../auth/policies.js';
 import { toFrontendProduct } from '../../shared/formatters/product.js';
 
 
 export class CatalogController {
+  /**
+   * One page of products. Public callers see active products only; admins may add includeInactive=true to see
+   * hidden/archived ones too (product moderation). Each product carries the name of the shop that owns it.
+   */
   async list(req: Request, res: Response, next: NextFunction) {
     try {
       const query = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 100) : '';
       const categoryId = typeof req.query.categoryId === 'string' ? req.query.categoryId : '';
-      const where: Prisma.ProductWhereInput = { active: true };
+      const includeInactive = req.query.includeInactive === 'true' && isAdmin(req.user);
+      const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+      const page = Math.max(Number(req.query.page) || 1, 1);
+
+      const where: Prisma.ProductWhereInput = includeInactive ? {} : { active: true };
       if (categoryId) where.categoryId = categoryId;
-      if (query) where.OR = [{ name: { contains: query } }, { brand: { contains: query } }];
-      const products = await prisma.product.findMany({ where, orderBy: { name: 'asc' }, take: 2000 });
-      res.json({ success: true, data: products.map(toFrontendProduct) });
+      if (query) where.OR = [{ name: { contains: query, mode: 'insensitive' } }, { brand: { contains: query, mode: 'insensitive' } }];
+      const [total, products] = await Promise.all([
+        prisma.product.count({ where }),
+        prisma.product.findMany({ where, orderBy: { name: 'asc' }, skip: (page - 1) * limit, take: limit, include: { shop: { select: { name: true } } } }),
+      ]);
+      res.json({
+        success: true,
+        data: {
+          items: products.map((p) => ({ ...toFrontendProduct(p), ownerShopName: p.shop?.name ?? null })),
+          total, page, limit, hasMore: page * limit < total,
+        },
+      });
     } catch (error) { next(error); }
   }
 
@@ -25,19 +42,6 @@ export class CatalogController {
       const product = await prisma.product.findUnique({ where: { id: req.params.id as string } });
       if (!product) throw new AppError('RESOURCE_NOT_FOUND', 'Product not found');
       res.json({ success: true, data: toFrontendProduct(product) });
-    } catch (error) { next(error); }
-  }
-
-  /** Admin: add a product to the global catalogue. */
-  async create(req: Request, res: Response, next: NextFunction) {
-    try {
-      const { name, brand, categoryId, description, unit, mrp, image } = req.body;
-      const category = await prisma.category.findUnique({ where: { id: categoryId } });
-      if (!category) throw new AppError('VALIDATION_ERROR', 'Category does not exist');
-      const product = await prisma.product.create({
-        data: { name, slug: await uniqueSlug(`${name}-${brand || ''}-${unit}`), brand, categoryId, description, unit, mrpPaise: rupeesToPaise(mrp), image, active: true },
-      });
-      res.status(201).json({ success: true, data: toFrontendProduct(product) });
     } catch (error) { next(error); }
   }
 
@@ -111,15 +115,6 @@ export class CatalogController {
       });
     } catch (error) { next(error); }
   }
-}
-
-async function uniqueSlug(base: string): Promise<string> {
-  const root = slugify(base).slice(0, 180) || 'product';
-  for (let i = 0; i < 20; i++) {
-    const candidate = i === 0 ? root : `${root}-${i + 1}`;
-    if (!(await prisma.product.findUnique({ where: { slug: candidate }, select: { id: true } }))) return candidate;
-  }
-  return `${root}-${Date.now().toString(36)}`;
 }
 
 export const catalogController = new CatalogController();

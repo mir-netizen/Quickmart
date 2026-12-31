@@ -50,6 +50,9 @@ export class MerchantOrderController {
         prisma.shopListing.count({ where: { shopId } }),
         dailySeries(7, { shopId }),
       ]);
+      const lowStock = await prisma.$queryRaw<{ n: bigint }[]>`
+        SELECT COUNT(*) AS n FROM "shop_listings" l JOIN "inventory" i ON i."listingId" = l."id"
+         WHERE l."shopId" = ${shopId} AND l."status" <> 'disabled' AND i."physicalStock" - i."reservedStock" <= l."lowStockThreshold"`;
       const revenue = delivered._sum.totalPaise ?? 0;
       const fees = delivered._sum.platformFeePaise ?? 0;
       res.json({
@@ -58,7 +61,7 @@ export class MerchantOrderController {
           todayOrders: today.orders, todayRevenue: today.revenue,
           pendingOrders, activeOrders, totalOrders, deliveredOrders: delivered._count._all,
           totalRevenue: paiseToRupees(revenue), merchantEarnings: paiseToRupees(revenue - fees),
-          totalProducts, last7Days,
+          totalProducts, lowStockItems: Number(lowStock[0]?.n ?? 0), last7Days,
         },
       });
     } catch (error) { next(error); }

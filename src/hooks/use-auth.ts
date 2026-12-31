@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authService } from "@/services/auth.service";
-import { getAuthSession, mockStore } from "@/services/mock/store";
+import { getAuthSession } from "@/services/mock/store";
 import { useStoreSnapshot } from "@/hooks/use-async";
-import { clearTokens } from "@/lib/api-client";
-import { syncPublicData } from "@/services/sync";
 import type { UserRole } from "@/types";
 
 export function useAuth() {
@@ -28,9 +26,18 @@ export function useAuth() {
     redirectForRole(next.role);
   }
 
-  /** Step 1 of sign-up: creates the account and sends a code. Follow with verifyOtp(). */
+  /**
+   * Step 1 of sign-up: creates the account and sends a code; follow with verifyOtp().
+   * Returns signedIn: true when no phone verification is needed (feedback pilot): the user is already redirected.
+   */
   async function register(input: { name: string; phone: string; email?: string; password: string; accountType?: "customer" | "merchant" }) {
-    return authService.register(input);
+    const result = await authService.register(input);
+    if (result.user) {
+      toast.success(`Welcome, ${result.user.name.split(" ")[0]}`);
+      redirectForRole(result.user.role);
+      return { phone: result.phone, signedIn: true };
+    }
+    return { phone: result.phone, signedIn: false };
   }
 
   async function requestOtp(phone: string) {
@@ -53,11 +60,3 @@ export function useAuth() {
   return { user, session, login, register, requestOtp, verifyOtp, logout, redirectForRole };
 }
 
-export function useResetDemo() {
-  return async () => {
-    clearTokens();
-    mockStore.reset();
-    await syncPublicData();
-    toast.success("Demo data reloaded from server");
-  };
-}

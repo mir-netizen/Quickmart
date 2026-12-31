@@ -13,7 +13,7 @@ export function istDayStart(daysAgo = 0): Date {
   return new Date(istNow.getTime() - IST_OFFSET_MS - daysAgo * DAY_MS);
 }
 
-const LIVE = Prisma.sql`status NOT IN ('CANCELLED', 'REJECTED')`;
+const LIVE = Prisma.sql`"status" NOT IN ('CANCELLED', 'REJECTED')`;
 
 /**
  * Orders and gross sales per IST day for the last `days` days (today included), zero-filled.
@@ -21,15 +21,15 @@ const LIVE = Prisma.sql`status NOT IN ('CANCELLED', 'REJECTED')`;
  */
 export async function dailySeries(days: number, opts: { shopId?: string; deliveredOnly?: boolean } = {}) {
   const start = istDayStart(days - 1);
-  const rows = await prisma.$queryRaw<{ d: Date; orders: bigint; revenue: unknown; fees: unknown }[]>`
-    SELECT DATE(createdAt + INTERVAL 330 MINUTE) AS d, COUNT(*) AS orders,
-           COALESCE(SUM(totalPaise), 0) AS revenue, COALESCE(SUM(platformFeePaise), 0) AS fees
-      FROM orders
-     WHERE createdAt >= ${start}
-       AND ${opts.deliveredOnly ? Prisma.sql`status = 'DELIVERED'` : LIVE}
-       ${opts.shopId ? Prisma.sql`AND shopId = ${opts.shopId}` : Prisma.empty}
-     GROUP BY d`;
-  const byDay = new Map(rows.map((r) => [new Date(r.d).toISOString().slice(0, 10), r]));
+  const rows = await prisma.$queryRaw<{ d: string; orders: bigint; revenue: unknown; fees: unknown }[]>`
+    SELECT to_char("createdAt" + INTERVAL '330 minutes', 'YYYY-MM-DD') AS d, COUNT(*) AS orders,
+           COALESCE(SUM("totalPaise"), 0) AS revenue, COALESCE(SUM("platformFeePaise"), 0) AS fees
+      FROM "orders"
+     WHERE "createdAt" >= ${start}
+       AND ${opts.deliveredOnly ? Prisma.sql`"status" = 'DELIVERED'` : LIVE}
+       ${opts.shopId ? Prisma.sql`AND "shopId" = ${opts.shopId}` : Prisma.empty}
+     GROUP BY 1`;
+  const byDay = new Map(rows.map((r) => [r.d, r]));
 
   return Array.from({ length: days }, (_, i) => {
     const dayStart = istDayStart(days - 1 - i);

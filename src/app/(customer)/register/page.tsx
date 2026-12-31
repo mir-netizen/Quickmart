@@ -60,7 +60,7 @@ export default function CustomerRegisterPage() {
             setError(null);
             try {
               const result = await signup({ ...values, email: values.email || undefined });
-              setPendingPhone(result.phone);
+              if (!result.signedIn) setPendingPhone(result.phone);
             } catch (err) {
               setError(err instanceof Error ? err.message : "Unable to register");
             }

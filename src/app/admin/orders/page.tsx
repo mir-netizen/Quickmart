@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { PageHeader } from "@/components/ops/ops-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -12,7 +11,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTime, formatInr } from "@/lib/format";
-import type { OrderStatus } from "@/types";
 
 export default function AdminOrdersPage() {
   const store = useStoreSnapshot();

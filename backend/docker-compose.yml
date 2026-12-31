@@ -1,29 +1,28 @@
-version: "3.8"
-
+# Optional local services. Development normally uses a free Neon PostgreSQL database (see .env.example).
+# To work fully offline instead: docker compose up -d, then point DATABASE_URL and DIRECT_URL at
+#   postgresql://oneclick:oneclick_dev@localhost:5432/oneclick
 services:
-  mysql:
-    image: mysql:8.0
-    container_name: quickmart-mysql
+  postgres:
+    image: postgres:16-alpine
+    container_name: oneclick-postgres
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root_dev
-      MYSQL_DATABASE: quickmart
-      MYSQL_USER: quickmart
-      MYSQL_PASSWORD: quickmart_dev
+      POSTGRES_DB: oneclick
+      POSTGRES_USER: oneclick
+      POSTGRES_PASSWORD: oneclick_dev
     ports:
-      - "3306:3306"
+      - "5432:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
-    command: --default-authentication-plugin=caching_sha2_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD-SHELL", "pg_isready -U oneclick -d oneclick"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    container_name: quickmart-redis
+    container_name: oneclick-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
@@ -36,5 +35,5 @@ services:
       retries: 5
 
 volumes:
-  mysql_data:
+  postgres_data:
   redis_data:

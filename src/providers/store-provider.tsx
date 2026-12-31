@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RealtimeBridge } from "@/providers/realtime-bridge";
 import { getAuthSession, mockStore, setAuthSession } from "@/services/mock/store";
 import { hasTokens, AUTH_LOST_EVENT } from "@/lib/api-client";
 import { syncPublicData, syncUserData, syncAllShops, syncAdminUsers } from "@/services/sync";
@@ -52,5 +53,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      <RealtimeBridge />
+      {children}
+    </>
+  );
 }

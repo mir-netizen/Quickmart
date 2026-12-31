@@ -9,12 +9,13 @@ export function useCart() {
   const store = useStoreSnapshot();
   const cart = store.cart;
   const shop = store.shops.find((item) => item.id === cart.shopId) ?? null;
-  // Items whose listing/product isn't loaded (e.g. just delisted) are skipped instead of crashing the page.
-  const lines = cart.items.flatMap((item) => {
-    const listing = store.listings.find((row) => row.id === item.listingId);
-    const product = store.catalog.find((row) => row.id === item.productId);
-    return listing && product ? [{ ...item, listing, product, lineTotal: listing.price * item.quantity }] : [];
-  });
+  // The server sends each item's details with the cart, so no catalogue lookup is needed.
+  const lines = cart.items.map((item) => ({
+    ...item,
+    product: { name: item.name ?? "Item", brand: item.brand ?? "", unit: item.unit ?? "", image: item.image ?? "" },
+    lineTotal: item.lineTotal ?? 0,
+    unavailable: item.onSale === false,
+  }));
   // Amounts come from the server whenever available, so what the customer sees is exactly what they're charged.
   const localSubtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   const pricing = cart.pricing ?? {
@@ -39,10 +40,17 @@ export function useCart() {
     count,
     coupon,
     couponError,
+    /** Re-throws only the "different shop" conflict (callers ask the customer); other errors are shown here. */
     async add(listingId: string, quantity = 1) {
-      const next = await cartService.addToCart({ listingId, quantity });
-      toast.success("Added to cart");
-      return next;
+      try {
+        const next = await cartService.addToCart({ listingId, quantity });
+        toast.success("Added to cart");
+        return next;
+      } catch (err) {
+        if (isCartConflict(err)) throw err;
+        toast.error(err instanceof Error ? err.message : "Could not add to cart");
+        return undefined;
+      }
     },
     async replaceAndAdd(listingId: string, quantity = 1) {
       const next = await cartService.replaceCartAndAdd({ listingId, quantity });
@@ -50,7 +58,11 @@ export function useCart() {
       return next;
     },
     async setQty(listingId: string, quantity: number) {
-      await cartService.setQuantity(listingId, quantity);
+      try {
+        await cartService.setQuantity(listingId, quantity);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Could not change the quantity");
+      }
     },
     async applyCoupon(code: string) {
       await cartService.applyCoupon(code);

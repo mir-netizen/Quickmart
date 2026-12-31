@@ -20,6 +20,12 @@ const DOCUMENT_NAMES: Record<DocumentType, string> = {
   FSSAI: 'FSSAI food licence', PAN: 'PAN card', GST: 'GST certificate', OTHER: 'Other document',
 };
 
+/**
+ * Marker reason on a shop that was live, replaced a document, and is offline until that document is re-verified.
+ * Verifying the last outstanding document puts such a shop back online automatically.
+ */
+export const REVERIFY_REASON = 'Offline until a replaced document is verified';
+
 /** Shop states in which the owner may still change what the admin reviews. */
 const EDITABLE: string[] = ['DRAFT', 'PENDING', 'REJECTED', 'APPROVED'];
 
@@ -53,7 +59,7 @@ export class ShopSetupService {
       shop: {
         id: shop.id, name: shop.name,
         status: toFrontendShopStatus(shop.approvalStatus, shop.operationalStatus),
-        rejectionReason: ['REJECTED', 'SUSPENDED'].includes(shop.approvalStatus) ? shop.rejectionReason || '' : '',
+        rejectionReason: ['REJECTED', 'SUSPENDED'].includes(shop.approvalStatus) || shop.rejectionReason === REVERIFY_REASON ? shop.rejectionReason || '' : '',
         submittedAt: shop.approvalStatus === 'DRAFT' ? null : shop.submittedAt.toISOString(),
       },
       documents: shop.documents.map((d) => ({
@@ -115,6 +121,11 @@ export class ShopSetupService {
         create: { shopId, documentType: type, ...fields },
         update: fields,
       });
+      // A live shop that changes a document goes offline until an admin has checked the new one.
+      if (shop.approvalStatus === 'APPROVED') {
+        await tx.shop.updateMany({ where: { id: shopId, approvalStatus: 'APPROVED' }, data: { approvalStatus: 'PENDING', rejectionReason: REVERIFY_REASON } });
+        await tx.auditLog.create({ data: { actorId: principal.id, action: 'SHOP_OFFLINE_FOR_REVERIFICATION', targetType: 'shop', targetId: shopId, metadata: { documentType: type } } });
+      }
       // A replacement on a live or submitted shop needs a fresh look from an admin.
       return ['PENDING', 'APPROVED'].includes(shop.approvalStatus)
         ? notifyAdmins(tx, { type: 'SHOP_DOCUMENT_UPLOADED', title: 'Document to review', message: `${shop.name} uploaded a new ${DOCUMENT_NAMES[type]}.`, relatedEntity: 'shop', relatedEntityId: shopId })
@@ -126,6 +137,9 @@ export class ShopSetupService {
 
     deleteQuietly(previous?.storageKey);
     notes.forEach(pushNotification);
+    if (shop.approvalStatus === 'APPROVED') {
+      try { emitToAdmins('SHOP_STATUS_UPDATED', { shopId, status: 'pending' }); } catch { /* best-effort */ }
+    }
     return this.status(principal);
   }
 
@@ -145,7 +159,7 @@ export class ShopSetupService {
       if (moved.count !== 1) throw new AppError('RESOURCE_CONFLICT', 'Shop was updated by someone else, please refresh');
       await tx.auditLog.create({ data: { actorId: principal.id, action: 'SHOP_SUBMITTED', targetType: 'shop', targetId: shopId } });
       return notifyAdmins(tx, {
-        type: 'SHOP_SUBMITTED', title: 'Shop awaiting approval', message: `${current.shop!.name} submitted its documents for review.`,
+        type: 'SHOP_SUBMITTED', title: 'Shop awaiting approval', message: `${current.shop!.name} was submitted for review.`,
         relatedEntity: 'shop', relatedEntityId: shopId,
       });
     });

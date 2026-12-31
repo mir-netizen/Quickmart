@@ -4,8 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { RotateCcw } from "lucide-react";
-import { useAuth, useResetDemo } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/use-auth";
 import { userService } from "@/services/user.service";
 import { ProfileNav } from "@/components/shared/address-card";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -23,7 +22,6 @@ type SettingsFormData = z.infer<typeof settingsSchema>;
 
 export default function CustomerSettingsPage() {
   const { user } = useAuth();
-  const resetDemo = useResetDemo();
 
   const form = useForm<SettingsFormData>({
     resolver: zodResolver(settingsSchema),
@@ -108,18 +106,6 @@ export default function CustomerSettingsPage() {
           </Card>
 
           <AccountSecurity allowDelete />
-
-          <Card className="p-6 border-destructive/20">
-            <h2 className="font-display text-lg font-semibold text-destructive">Demo Environment Controls</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Reset the local mock state back to initial seeded values (restores 10 shops, catalog products, orders, and addresses).
-            </p>
-            <div className="mt-4">
-              <Button variant="outline" onClick={resetDemo} className="gap-2 text-destructive hover:bg-destructive/10">
-                <RotateCcw className="h-4 w-4" /> Reset Demo Store State
-              </Button>
-            </div>
-          </Card>
         </div>
       </div>
     </div>

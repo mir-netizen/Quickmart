@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search, UserCheck, ShieldAlert, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { adminService } from "@/services/admin.service";
@@ -14,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format";
-import type { UserRole, AccountStatus } from "@/types";
+import type { AccountStatus } from "@/types";
 
 export default function AdminUsersPage() {
   const store = useStoreSnapshot();

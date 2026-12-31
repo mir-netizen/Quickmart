@@ -1,6 +1,6 @@
 import { api } from "@/lib/api-client";
 import { mockStore } from "@/services/mock/store";
-import type { CatalogProduct, ShopListing, ListingStatus } from "@/types";
+import type { BrowseItem, CatalogProduct, Page, ShopListing, ListingStatus } from "@/types";
 
 interface ListingWithProduct {
   listing: ShopListing;
@@ -20,18 +20,26 @@ interface PopularItem {
 }
 
 export const productService = {
-  async getProducts(filters?: { query?: string; categoryId?: string }): Promise<CatalogProduct[]> {
+  /** One page of products for admins (includeInactive shows hidden/archived ones too). */
+  getProducts(filters: { query?: string; categoryId?: string; includeInactive?: boolean; page?: number; limit?: number } = {}) {
     const params = new URLSearchParams();
-    if (filters?.query) params.set("query", filters.query);
-    if (filters?.categoryId) params.set("categoryId", filters.categoryId);
-    const qs = params.toString();
-    const catalog = await api.get<CatalogProduct[]>(`/catalog/products${qs ? `?${qs}` : ""}`, { skipAuth: true });
-    mockStore.set({ catalog });
-    return catalog;
+    if (filters.query) params.set("query", filters.query);
+    if (filters.categoryId) params.set("categoryId", filters.categoryId);
+    if (filters.includeInactive) params.set("includeInactive", "true");
+    params.set("page", String(filters.page ?? 1));
+    params.set("limit", String(filters.limit ?? 50));
+    return api.get<Page<CatalogProduct & { ownerShopName: string | null }>>(`/catalog/products?${params}`);
   },
 
-  async getProductById(id: string): Promise<CatalogProduct> {
-    return api.get<CatalogProduct>(`/catalog/products/${id}`, { skipAuth: true });
+  getProductById(id: string): Promise<CatalogProduct> {
+    return api.get<CatalogProduct>(`/catalog/products/${id}`);
+  },
+
+  /** One page of products on sale for customers: by shop, category and/or search text. */
+  browse(filters: { shopId?: string; categoryId?: string; query?: string; page?: number; limit?: number } = {}) {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(filters)) if (v !== undefined && v !== "") params.set(k, String(v));
+    return api.get<Page<BrowseItem>>(`/listings/browse?${params}`);
   },
 
   async getShopProducts(
@@ -128,11 +136,7 @@ export const productService = {
     return api.get<PopularItem[]>("/catalog/products/popular", { skipAuth: true });
   },
 
-  async createCatalogProduct(input: Omit<CatalogProduct, "id" | "active">): Promise<CatalogProduct> {
-    const product = await api.post<CatalogProduct>("/catalog/products", input);
-    mockStore.update((s) => s.catalog.push(product));
-    return product;
-  },
+
 
   async updateCatalogProduct(id: string, patch: Partial<CatalogProduct>): Promise<CatalogProduct> {
     const product = await api.patch<CatalogProduct>(`/catalog/products/${id}`, patch);

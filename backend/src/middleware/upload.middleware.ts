@@ -1,6 +1,7 @@
 import multer from 'multer';
 import type { Request, Response, NextFunction } from 'express';
 import { AppError } from '../shared/errors/index.js';
+import { features } from '../config/env.js';
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -8,6 +9,7 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 const parser = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 10 } }).single('file');
 
 export function singleFile(req: Request, res: Response, next: NextFunction): void {
+  if (!features.uploads) return next(new AppError('FORBIDDEN', 'File uploads are not available in this pilot.', { feature: 'uploads' }));
   parser(req, res, (err: unknown) => {
     if (err instanceof multer.MulterError) {
       next(new AppError('VALIDATION_ERROR', err.code === 'LIMIT_FILE_SIZE' ? 'File is larger than 5 MB' : 'Invalid upload'));

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFeatures } from "@/lib/features";
 
 const SIZE_UNITS = [
   { value: "g", label: "grams (g)" },
@@ -32,6 +33,7 @@ export default function MerchantAddProductPage() {
 
   const [f, setF] = useState({ name: "", brand: "", categoryId: "", size: "", sizeUnit: "g" as SizeUnit, quantity: "", price: "" });
   const [photo, setPhoto] = useState<File | null>(null);
+  const { uploads } = useFeatures();
   const [preview, setPreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -154,6 +156,7 @@ export default function MerchantAddProductPage() {
             {err("price")}
           </div>
 
+          {uploads ? (
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Photo <span className="font-normal text-muted-foreground">(optional)</span></Label>
             <div className="flex flex-wrap items-center gap-4">
@@ -189,6 +192,9 @@ export default function MerchantAddProductPage() {
               <p className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 5 MB.</p>
             </div>
           </div>
+          ) : (
+            <p className="text-xs text-muted-foreground sm:col-span-2">Photo upload isn&apos;t available in this preview; your product shows a placeholder image.</p>
+          )}
 
           <div className="flex gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy} className="gap-2"><PackagePlus className="h-4 w-4" /> {busy ? "Adding..." : "Add product"}</Button>

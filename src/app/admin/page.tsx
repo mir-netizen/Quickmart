@@ -8,8 +8,6 @@ import {
   ShoppingBag,
   IndianRupee,
   ArrowRight,
-  AlertTriangle,
-  CheckCircle,
 } from "lucide-react";
 import { useAsync, useStoreSnapshot } from "@/hooks/use-async";
 import { adminService } from "@/services/admin.service";
@@ -20,7 +18,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, formatInr } from "@/lib/format";
+import { formatInr } from "@/lib/format";
 
 export default function AdminDashboardPage() {
   const store = useStoreSnapshot();
@@ -33,15 +31,7 @@ export default function AdminDashboardPage() {
   const { data: stats } = useAsync(() => adminService.getAnalytics(), [store.orders.length]);
   const revenueData = stats?.last7Days ?? [];
 
-  const lowStock = store.listings
-    .filter((listing) => listing.stock - listing.reserved <= listing.lowStockThreshold)
-    .slice(0, 6)
-    .map((listing) => ({
-      listingId: listing.id,
-      shop: store.shops.find((s) => s.id === listing.shopId),
-      product: store.catalog.find((p) => p.id === listing.productId),
-      available: listing.stock - listing.reserved,
-    }));
+  const lowStock = stats?.lowStock ?? [];
 
   return (
     <div className="space-y-6">
@@ -171,7 +161,7 @@ export default function AdminDashboardPage() {
                 <TableRow>
                   <TableHead>Store Name</TableHead>
                   <TableHead>Rating</TableHead>
-                  <TableHead>ETA</TableHead>
+                  <TableHead>Hours</TableHead>
                   <TableHead className="text-right">Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -184,9 +174,9 @@ export default function AdminDashboardPage() {
                       </Link>
                       <p className="text-xs text-muted-foreground">{shop.address}</p>
                     </TableCell>
-                    <TableCell className="text-sm">★ {shop.rating.toFixed(1)}</TableCell>
+                    <TableCell className="text-sm">{shop.reviewCount > 0 ? `★ ${shop.rating.toFixed(1)}` : "New"}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {shop.etaMin}–{shop.etaMax} min
+                      {shop.hours.open}–{shop.hours.close}
                     </TableCell>
                     <TableCell className="text-right">
                       <StatusBadge status={shop.status} />
@@ -227,12 +217,8 @@ export default function AdminDashboardPage() {
                 <TableBody>
                   {lowStock.map((item) => (
                     <TableRow key={item.listingId}>
-                      <TableCell className="font-medium text-sm">
-                        {item.product?.name ?? "Product"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {item.shop?.name ?? "Shop"}
-                      </TableCell>
+                      <TableCell className="font-medium text-sm">{item.productName}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{item.shopName}</TableCell>
                       <TableCell className="text-right font-semibold text-amber-700">
                         {item.available} left
                       </TableCell>

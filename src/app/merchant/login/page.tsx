@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Store, ArrowRight, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/shared/logo";
+import { Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
+import { useFeatures } from "@/lib/features";
 
 const schema = z.object({
   identifier: z.string().trim().min(3, "Enter your phone number or email"),
@@ -21,6 +21,7 @@ const schema = z.object({
 type LoginFormData = z.infer<typeof schema>;
 
 export default function MerchantLoginPage() {
+  const features = useFeatures();
   const { login } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +69,7 @@ export default function MerchantLoginPage() {
               )}
             </div>
 
-            <p className="text-right text-sm"><Link className="text-primary" href="/forgot-password">Forgot password?</Link></p>
+            {features.otp ? <p className="text-right text-sm"><Link className="text-primary" href="/forgot-password">Forgot password?</Link></p> : null}
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 

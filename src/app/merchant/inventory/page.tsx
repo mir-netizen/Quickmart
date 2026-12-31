@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Boxes, CheckCircle2, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useStoreSnapshot } from "@/hooks/use-async";
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { InventoryReason, ShopListing, CatalogProduct } from "@/types";
+import { ImageWithFallback } from "@/components/shared/image-fallback";
 
 export default function MerchantInventoryPage() {
   const { user } = useAuth();
@@ -159,8 +160,7 @@ export default function MerchantInventoryPage() {
                   <TableRow key={listing.id} className={isLow ? "bg-amber-50/40" : ""}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={product.image} alt="" className="h-10 w-10 rounded-lg object-cover border" />
+                        <ImageWithFallback src={product.image} alt="" className="h-10 w-10 rounded-lg object-cover border" />
                         <div>
                           <p className="font-medium text-sm">{product.name}</p>
                           <p className="text-xs text-muted-foreground">{product.brand} · {product.unit}</p>
@@ -216,8 +216,7 @@ export default function MerchantInventoryPage() {
 
             <div className="space-y-4 pt-2">
               <div className="rounded-xl border bg-muted/40 p-3 flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={selectedListing.product.image} alt="" className="h-12 w-12 rounded-lg object-cover" />
+                <ImageWithFallback src={selectedListing.product.image} alt="" className="h-12 w-12 rounded-lg object-cover" />
                 <div>
                   <p className="font-medium text-sm">{selectedListing.product.name}</p>
                   <p className="text-xs text-muted-foreground">

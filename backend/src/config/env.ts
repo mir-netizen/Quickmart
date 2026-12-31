@@ -73,20 +73,23 @@ const envSchema = z.object({
   CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
   FRONTEND_URL: z.string().default('http://localhost:3000'),
 
-  COOKIE_DOMAIN: z.string().default('localhost'),
-  COOKIE_SECURE: z.string().transform(v => v === 'true').default('false'),
 
   STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),
 
   WEBSOCKET_ENABLED: z.string().transform(v => v === 'true').default('true'),
 
+  // Feedback pilot (e.g. on Vercel): no SMS provider, no file storage, no WebSockets.
+  // Turns off phone verification, OTP features, uploads and live updates, and makes shop documents optional.
+  // Must never be set for the real launch.
+  PILOT_MODE: z.string().transform(v => v === 'true').default('false'),
+
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(900000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(100),
   LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().default(900000),
   LOGIN_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(10),
 }).superRefine((cfg, ctx) => {
-  if (cfg.NODE_ENV === 'production') {
+  if (cfg.NODE_ENV === 'production' && !cfg.PILOT_MODE) {
     if (/change[-_ ]?me|example|placeholder|secret-key|your[-_]/i.test(cfg.JWT_SECRET)) {
       ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET looks like a placeholder; generate a random value' });
     }
@@ -114,8 +117,22 @@ export const env = parsed.data;
 /** Absolute base URL of the API as browsers reach it. */
 export const publicApiUrl: string = (env.PUBLIC_API_URL ?? `http://localhost:${env.PORT}/api/v1`).replace(/\/$/, '');
 
-/** Whether shops need verified documents before approval (always true in production). */
-export const shopDocumentsRequired: boolean =
-  env.NODE_ENV === 'production' || env.REQUIRE_SHOP_DOCUMENTS === 'true';
+/** Whether shops need verified documents before approval (always true in real production; optional in the pilot). */
+export const shopDocumentsRequired: boolean = env.PILOT_MODE
+  ? env.REQUIRE_SHOP_DOCUMENTS === 'true'
+  : env.NODE_ENV === 'production' || env.REQUIRE_SHOP_DOCUMENTS === 'true';
+
+/**
+ * What this deployment supports. The real launch has everything on; the feedback pilot (PILOT_MODE)
+ * runs without an SMS provider, file storage or WebSockets. The frontend reads this from GET /api/v1/config.
+ */
+export const features = {
+  pilot: env.PILOT_MODE,
+  phoneVerification: !env.PILOT_MODE, // sign-up needs a code texted to the phone
+  otp: !env.PILOT_MODE,               // OTP sign-in, forgot password, phone change
+  uploads: !env.PILOT_MODE,           // product photos, UPI QR, shop documents
+  realtime: env.WEBSOCKET_ENABLED && !env.PILOT_MODE,
+  documentsRequired: shopDocumentsRequired,
+} as const;
 
 export type Env = z.infer<typeof envSchema>;

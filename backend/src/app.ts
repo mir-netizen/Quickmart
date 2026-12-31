@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env.js';
+import { env, features } from './config/env.js';
 import { getCorsOptions } from './config/cors.js';
 import { requestIdMiddleware } from './middleware/request-id.middleware.js';
 import { requestLogMiddleware } from './middleware/request-log.middleware.js';
@@ -25,6 +25,7 @@ import { merchantOrderRoutes } from './modules/orders/merchant-order.routes.js';
 import { shopSetupRoutes } from './modules/shops/shop-setup.routes.js';
 import { merchantProductRoutes } from './modules/catalog/merchant-product.routes.js';
 import { accountRoutes } from './modules/account/account.routes.js';
+import { accountRequestRoutes } from './modules/admin/account-requests.js';
 import { paymentRoutes } from './modules/payments/payment.routes.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { reviewRoutes } from './modules/reviews/review.routes.js';
@@ -65,6 +66,12 @@ export function createApp() {
   // ─── API Routes ─────────────────────────────────────────────────
   const api = express.Router();
 
+  // Public: which features this deployment supports (the frontend hides what is switched off).
+  api.get('/config', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ success: true, data: { features } });
+  });
+
   api.use('/auth', authRoutes);
   api.use('/users', userRoutes);
   api.use('/account', accountRoutes);
@@ -80,6 +87,7 @@ export function createApp() {
   api.use('/merchant/shop', shopSetupRoutes);
   api.use('/merchant/products', merchantProductRoutes);
   api.use('/payments', paymentRoutes);
+  api.use('/admin/account-requests', accountRequestRoutes);
   api.use('/admin', adminRoutes);
   api.use('/reviews', reviewRoutes);
   api.use('/notifications', notificationRoutes);

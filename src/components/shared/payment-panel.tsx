@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Copy, ExternalLink, ReceiptText, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useAsync } from "@/hooks/use-async";
+import { useRealtime } from "@/providers/realtime-bridge";
 import { paymentService } from "@/services/payment.service";
 import { syncOrders } from "@/services/sync";
 import { SecureImage } from "@/components/shared/secure-file";
@@ -69,7 +70,8 @@ function RefundList({ payment }: { payment: OrderPayment }) {
 
 /** Customer: how to pay, report the UPI reference, follow the confirmation, see refunds, open the receipt. */
 export function CustomerPaymentPanel({ orderId }: { orderId: string }) {
-  const { data: payment, loading, error, setData } = useAsync(() => paymentService.getOrderPayment(orderId), [orderId]);
+  const { data: payment, loading, error, setData, reload } = useAsync(() => paymentService.getOrderPayment(orderId), [orderId]);
+  useRealtime(["PAYMENT_STATUS_UPDATED", "ORDER_STATUS_UPDATED", "RECONNECTED"], (p) => { if (!p.orderId || p.orderId === orderId) void reload(); });
   const [utr, setUtr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -162,6 +164,7 @@ export function CustomerPaymentPanel({ orderId }: { orderId: string }) {
 /** Shop (merchant) or admin: confirm or reject a reported UPI payment, record refunds sent. */
 export function ShopPaymentPanel({ orderId, role }: { orderId: string; role: "merchant" | "admin" }) {
   const { data: payment, loading, error, setData, reload } = useAsync(() => paymentService.getOrderPayment(orderId), [orderId]);
+  useRealtime(["PAYMENT_STATUS_UPDATED", "ORDER_STATUS_UPDATED", "RECONNECTED"], (p) => { if (!p.orderId || p.orderId === orderId) void reload(); });
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [refundRefs, setRefundRefs] = useState<Record<string, string>>({});

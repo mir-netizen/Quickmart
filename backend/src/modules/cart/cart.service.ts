@@ -5,13 +5,14 @@ import { AppError } from '../../shared/errors/index.js';
 import { paiseToRupees } from '../../shared/constants/index.js';
 import { deliveryFeePaise } from '../../shared/pricing.js';
 import { validateCoupon, normalizeCouponCode } from '../coupons/coupon.service.js';
+import { toFrontendProduct } from '../../shared/formatters/product.js';
 
 type Tx = Prisma.TransactionClient;
 
 /** Get (or create) the customer's cart and row-lock it for the rest of the transaction. */
 async function lockCart(tx: Tx, customerId: string) {
   await tx.cart.upsert({ where: { customerId }, create: { customerId }, update: {} });
-  await tx.$queryRaw`SELECT id FROM carts WHERE customerId = ${customerId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "carts" WHERE "customerId" = ${customerId} FOR UPDATE`;
   return tx.cart.findUniqueOrThrow({ where: { customerId }, include: { items: true } });
 }
 
@@ -39,10 +40,13 @@ export class CartService {
   async view(customerId: string) {
     const cart = await prisma.cart.findUnique({
       where: { customerId },
-      include: { items: { include: { listing: true }, orderBy: { createdAt: 'asc' } } },
+      include: {
+        shop: { select: { id: true, name: true } },
+        items: { include: { listing: { include: { product: true, inventory: true } } }, orderBy: { createdAt: 'asc' } },
+      },
     });
     if (!cart || cart.items.length === 0) {
-      return { shopId: null, items: [], couponCode: null, coupon: null, couponError: null, pricing: { subtotal: 0, discount: 0, deliveryFee: 0, total: 0 } };
+      return { shopId: null, shopName: null, items: [], couponCode: null, coupon: null, couponError: null, pricing: { subtotal: 0, discount: 0, deliveryFee: 0, total: 0 } };
     }
 
     const subtotalPaise = cart.items.reduce((sum, ci) => sum + ci.listing.pricePaise * ci.quantity, 0);
@@ -62,7 +66,18 @@ export class CartService {
 
     return {
       shopId: cart.shopId,
-      items: cart.items.map((ci) => ({ listingId: ci.listingId, productId: ci.listing.productId, shopId: ci.listing.shopId, quantity: ci.quantity })),
+      shopName: cart.shop?.name ?? null,
+      // Everything the cart screen shows, so it never needs the whole catalogue.
+      items: cart.items.map((ci) => {
+        const p = toFrontendProduct(ci.listing.product);
+        const available = Math.max(0, (ci.listing.inventory?.physicalStock ?? 0) - (ci.listing.inventory?.reservedStock ?? 0));
+        return {
+          listingId: ci.listingId, productId: ci.listing.productId, shopId: ci.listing.shopId, quantity: ci.quantity,
+          name: p.name, brand: p.brand, unit: p.unit, image: p.image,
+          price: paiseToRupees(ci.listing.pricePaise), lineTotal: paiseToRupees(ci.listing.pricePaise * ci.quantity),
+          available, onSale: ci.listing.status === 'active' && ci.listing.product.active,
+        };
+      }),
       couponCode: cart.couponCode,
       coupon,
       couponError,

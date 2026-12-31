@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { discountPercent, formatInr } from "@/lib/format";
 import type { CatalogProduct, ShopListing } from "@/types";
+import { useFeatures } from "@/lib/features";
 
 const SIZE_UNITS = ["g", "kg", "ml", "L", "pcs"] as const;
 type SizeUnit = (typeof SIZE_UNITS)[number];
@@ -175,7 +176,7 @@ function PriceStockCard({ product, listing, owned }: { product: CatalogProduct; 
           <div className="space-y-1.5">
             <Label htmlFor="price">Price (₹)</Label>
             <Input id="price" type="number" min="0" step="0.01" value={price} onChange={(e) => setPrice(Number(e.target.value))} />
-            {!owned ? <p className="text-[11px] text-muted-foreground">MRP {formatInr(product.mrp)}{off > 0 ? ` · ${off}% off` : ""}. You can't sell above MRP.</p> : null}
+            {!owned ? <p className="text-[11px] text-muted-foreground">MRP {formatInr(product.mrp)}{off > 0 ? ` · ${off}% off` : ""}. You can&apos;t sell above MRP.</p> : null}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="stock">Quantity in stock</Label>
@@ -204,6 +205,7 @@ function PriceStockCard({ product, listing, owned }: { product: CatalogProduct; 
 
 function PhotoCard({ product, owned }: { product: CatalogProduct; owned: boolean }) {
   const [busy, setBusy] = useState(false);
+  const { uploads } = useFeatures();
   return (
     <Card className="h-fit p-6">
       <h3 className="font-display text-base font-semibold">Photo</h3>
@@ -215,7 +217,9 @@ function PhotoCard({ product, owned }: { product: CatalogProduct; owned: boolean
           <div className="flex h-56 w-full items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">No photo yet</div>
         )}
       </div>
-      {owned ? (
+      {owned && !uploads ? (
+        <p className="mt-3 text-xs text-muted-foreground">Photo upload isn&apos;t available in this preview.</p>
+      ) : owned ? (
         <label className={`mt-3 inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm ${busy ? "opacity-50" : "cursor-pointer hover:bg-muted"}`}>
           <ImagePlus className="h-4 w-4" /> {busy ? "Uploading..." : product.image ? "Change photo" : "Add photo"}
           <input

@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, MapPin, ShieldCheck, ShoppingBag, Store, UserCheck } from "lucide-react";
+import { ArrowLeft, MapPin, ShoppingBag, Store } from "lucide-react";
 import { toast } from "sonner";
 import { useStoreSnapshot } from "@/hooks/use-async";
 import { adminService } from "@/services/admin.service";

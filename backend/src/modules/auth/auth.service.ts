@@ -2,7 +2,7 @@ import * as argon2 from 'argon2';
 import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
-import { env } from '../../config/env.js';
+import { env, features } from '../../config/env.js';
 import { AppError } from '../../shared/errors/index.js';
 import { normalizeEmail, normalizePhone, avatarInitials, parseTtlToSeconds, maskPhone } from '../../shared/utils/index.js';
 import { signLocalAccessToken } from '../../auth/local-jwt.js';
@@ -45,7 +45,7 @@ function hashToken(token: string): string {
 
 export class AuthService {
   /** Create an UNCONFIRMED customer or merchant account and send a verification code. No session is issued yet. */
-  async register(input: RegisterInput) {
+  async register(input: RegisterInput, meta: SessionMeta) {
     const email = input.email ? normalizeEmail(input.email) : null;
     const phone = input.phone;
     const passwordHash = await argon2.hash(input.password, PASSWORD_HASH_OPTIONS);
@@ -56,7 +56,8 @@ export class AuthService {
     if (existing) {
       // An abandoned, never-confirmed sign-up must not lock the real owner of the number out:
       // let the next attempt take it over (the code still goes to the phone's real owner).
-      const abandoned = existing.phone === phone && !existing.phoneVerified && !existing.deletedAt;
+      // (Not in the pilot: without a code, taking over would hand the account to whoever asked.)
+      const abandoned = features.phoneVerification && existing.phone === phone && !existing.phoneVerified && !existing.deletedAt;
       if (!abandoned) {
         throw new AppError(
           'RESOURCE_CONFLICT',
@@ -89,7 +90,7 @@ export class AuthService {
             phone,
             passwordHash,
             status: 'active',
-            phoneVerified: false,
+            phoneVerified: !features.phoneVerification,
             avatarInitials: avatarInitials(input.name),
             roles: { create: { role } },
             ...(role === 'MERCHANT' ? { merchantProfile: { create: {} } } : { customerProfile: { create: {} } }),
@@ -98,6 +99,18 @@ export class AuthService {
       } catch (error) {
         throw this.mapUniqueViolation(error);
       }
+    }
+
+    if (!features.phoneVerification) {
+      // Pilot: no SMS provider, so the account is usable straight away and the user is signed in.
+      const user = await prisma.user.findFirstOrThrow({ where: { phone, deletedAt: null }, include: USER_INCLUDE });
+      if (!user.phoneVerified) await prisma.user.update({ where: { id: user.id }, data: { phoneVerified: true } });
+      return {
+        phone,
+        verificationRequired: false as const,
+        user: toFrontendUser({ ...user, phoneVerified: true } as typeof user),
+        ...(await this.createSession(user.id, meta)),
+      };
     }
 
     await issueOtp(phone);
@@ -120,7 +133,7 @@ export class AuthService {
     }
     if (user.status !== 'active') throw new AppError('ACCOUNT_SUSPENDED', 'This account is suspended');
 
-    if (!user.phoneVerified) {
+    if (!user.phoneVerified && features.phoneVerification) {
       // Only reached with the correct password, so this reveals nothing to a guesser.
       await issueOtp(user.phone);
       throw new AppError('PHONE_NOT_VERIFIED', 'Verify your phone number to continue', { phone: user.phone, maskedPhone: maskPhone(user.phone) });

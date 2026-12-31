@@ -1,6 +1,6 @@
 import http from 'http';
 import { createApp } from './app.js';
-import { env } from './config/env.js';
+import { env, features } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { connectRedis, disconnectRedis } from './config/redis.js';
@@ -15,12 +15,15 @@ async function main() {
   const app = createApp();
   const server = http.createServer(app);
 
-  if (env.WEBSOCKET_ENABLED) initWebSocket(server);
+  if (features.realtime) initWebSocket(server);
+  if (features.pilot) {
+    logger.warn({ features }, 'PILOT MODE: phone verification, SMS codes, uploads and live updates are OFF. Never use this for the real launch.');
+  }
   const cleanupTimer = scheduleCleanup();
   const expiryTimer = schedulePaymentExpiry();
 
   server.listen(env.PORT, () => {
-    logger.info({ port: env.PORT, env: env.NODE_ENV, websocket: env.WEBSOCKET_ENABLED }, `OneClick Backend running on http://localhost:${env.PORT} (API /api/v1, health /health)`);
+    logger.info({ port: env.PORT, env: env.NODE_ENV, websocket: features.realtime, pilot: features.pilot }, `OneClick Backend running on http://localhost:${env.PORT} (API /api/v1, health /health)`);
   });
 
   let shuttingDown = false;
@@ -37,7 +40,7 @@ async function main() {
       process.exit(1);
     }, 10_000).unref();
 
-    if (env.WEBSOCKET_ENABLED) {
+    if (features.realtime) {
       try { getIO().close(); } catch { /* not initialised */ }
     }
     server.close(async () => {

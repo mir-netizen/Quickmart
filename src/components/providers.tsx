@@ -7,7 +7,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <StoreProvider>
       {children}
-      <Toaster richColors position="top-right" />
+      <Toaster richColors position="bottom-right" />
     </StoreProvider>
   );
 }

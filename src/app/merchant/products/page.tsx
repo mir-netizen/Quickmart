@@ -123,7 +123,6 @@ export default function MerchantProductsPage() {
                 <TableRow>
                   <TableHead>Product</TableHead>
                   <TableHead>Category</TableHead>
-                  <TableHead>MRP</TableHead>
                   <TableHead>Selling Price</TableHead>
                   <TableHead>Stock Level</TableHead>
                   <TableHead>Status</TableHead>
@@ -149,9 +148,6 @@ export default function MerchantProductsPage() {
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {category?.name ?? "General"}
-                      </TableCell>
-                      <TableCell className="text-xs line-through text-muted-foreground">
-                        {formatInr(product.mrp)}
                       </TableCell>
                       <TableCell className="font-semibold text-sm">
                         {formatInr(listing.price)}

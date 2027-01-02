@@ -27,7 +27,7 @@ const CATEGORIES = [
   { id: 'cat-care', name: 'Personal Care', slug: 'personal-care', description: 'Hygiene and everyday care', icon: 'Sparkles', image: img('photo-1556228720-195a672e8a03') },
   { id: 'cat-household', name: 'Household', slug: 'household', description: 'Cleaning and home essentials', icon: 'Home', image: img('photo-1583947215259-38e31be8751f') },
   { id: 'cat-staples', name: 'Staples', slug: 'staples', description: 'Rice, dal, oil and spices', icon: 'Wheat', image: img('photo-1586201375761-83865001e31c') },
-  { id: 'cat-eggs', name: 'Eggs & Frozen', slug: 'eggs-frozen', description: 'Eggs, frozen veggies and more', icon: 'Snowflake', image: img('photo-1582722872445-44dc5f7e3c8f') },
+  { id: 'cat-eggs', name: 'Meats, Fish & Eggs', slug: 'meats-fish-eggs', description: 'Chicken, mutton, fish and eggs', icon: 'Fish', image: img('photo-1582722872445-44dc5f7e3c8f') },
 ];
 
 async function main() {

@@ -149,7 +149,7 @@ export default function CustomerAddressesPage() {
             <EmptyState
               title="No addresses saved yet"
               description="Add your first delivery address to speed up checkout."
-              action={{ label: "Add Address", href: "#", onClick: openAddModal }}
+              action={{ label: "Add Address", onClick: openAddModal }}
             />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">

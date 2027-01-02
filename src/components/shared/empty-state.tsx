@@ -17,7 +17,8 @@ export function EmptyState({
       <h2 className="font-display text-xl font-semibold">{title}</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{description}</p>
       {action ? (
-        action.href ? (
+        // A click handler wins over a link, so a placeholder href can never swallow the click.
+        action.href && !action.onClick ? (
           <Button className="mt-5" asChild>
             <a href={action.href}>{action.label}</a>
           </Button>

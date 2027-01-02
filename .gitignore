@@ -8,3 +8,6 @@ dist
 .env.local
 .vercel
 tsconfig.tsbuildinfo
+
+# Internal notes, kept local only
+PENDING_TASKS.md

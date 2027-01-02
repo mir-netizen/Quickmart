@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const shopSchema = z.object({
   name: z.string().min(2, "Store name is required"),
-  description: z.string().min(10, "Please provide a detailed description"),
+  description: z.string().trim().max(2000, "Keep the description under 2000 characters"), // optional
   phone: z.string().regex(/^\d{10}$/, "Phone must be 10 digits"),
   address: z.string().min(5, "Address is required"),
   city: z.string().min(2, "City is required"),
@@ -122,7 +122,7 @@ export default function MerchantShopEditPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="description">Store Description</Label>
+              <Label htmlFor="description">Store Description <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Textarea id="description" rows={3} {...form.register("description")} />
               {form.formState.errors.description && (
                 <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>
